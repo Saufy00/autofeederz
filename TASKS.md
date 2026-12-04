@@ -4,9 +4,9 @@ Break work into atomic, independently testable milestones. Work on one branch pe
 
 ## Milestones
 
-- [ ] **M1: Toolchain, Git Init & Android Project Scaffold** — Branch: `chore/android-scaffold`
-  - Scope: Initialize Git + pre-commit hooks, install/verify JDK 21 & Android SDK (`ANDROID_HOME`), create Gradle Kotlin DSL project with `android-sideload` hardening (`allowBackup=false`, `usesCleartextTraffic=false`, `exported=false`), `dependencyLocking` (`gradle.lockfile`), `ktlint`, `detekt`.
-  - Verify: `./gradlew ktlintCheck detekt lint testDebugUnitTest` + `gitleaks dir . --redact` pass; `gradle.lockfile` committed.
+- [~] **M1: Toolchain, Git Init & Android Project Scaffold** — Branch: `chore/android-scaffold`
+  - Scope: Initialize Git + pre-commit hooks, scaffold Gradle Kotlin DSL project with `android-sideload` hardening (`allowBackup=false`, `usesCleartextTraffic=false`, `exported=false`), `dependencyLocking`, `ktlint`, `detekt`, and GitHub Actions CI (`android-ci.yml`, `bootstrap-locks.yml`).
+  - Status: Scaffold committed on `chore/android-scaffold` (local JDK/SDK MSI blocked by org policy; building via GitHub Actions CI). Pending first CI run + `bootstrap-locks.yml` to commit `gradle.lockfile` & wrapper.
 
 - [ ] **M2: Code-First Mock UI Prototype (Human Gate #2)** — Branch: `feat/ui-prototype`
   - Scope: Material 3 Compose screens with mock data: Dashboard (Adeliyo card + Auto Feeder "Pending REA" card), Controls & Unlocked Calibration/Sensitivity, Multi-Cat Health Trends & Visit Log, Raw DP Lab, Settings. `@Preview` across Compact/Medium/Expanded.

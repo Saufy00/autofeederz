@@ -1,0 +1,90 @@
+name: android-ci
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+      - "chore/**"
+      - "feat/**"
+      - "fix/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  android-p5gate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.13"
+
+      - name: Check Gradle lockfile
+        shell: bash
+        run: |
+          if [ -f gradle.lockfile ] || [ -f app/gradle.lockfile ]; then
+            echo "Gradle lockfile present."
+          elif [ "${{ github.event_name }}" = "pull_request" ] && [ "${{ github.base_ref }}" = "main" ]; then
+            echo "::error::gradle.lockfile is required before merging to main. Run bootstrap-locks workflow first."
+            exit 1
+          else
+            echo "::warning::gradle.lockfile not yet bootstrapped; run the bootstrap-locks workflow and commit the generated lockfiles."
+          fi
+
+      - name: Run ktlint, detekt, Android lint, and unit tests
+        run: gradle ktlintCheck detekt lint testDebugUnitTest
+
+      - name: Build Debug and StagingRelease APKs
+        run: gradle assembleDebug assembleStagingRelease
+
+      - name: Upload APK artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: vierro-apks
+          path: |
+            app/build/outputs/apk/debug/*.apk
+            app/build/outputs/apk/stagingRelease/*.apk
+
+  security-p5gate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Gitleaks secret scan
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Semgrep SAST
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Run Semgrep (Kotlin + Secrets)
+        run: |
+          pip install semgrep
+          semgrep scan --metrics=off --config p/kotlin --config p/secrets --error
+
+      - name: Run OSV-Scanner
+        uses: google/osv-scanner-action/osv-scanner-action@v2.0.1
+        with:
+          scan-args: |-
+            -r .
