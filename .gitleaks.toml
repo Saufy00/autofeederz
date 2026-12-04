@@ -1,0 +1,13 @@
+title = "project gitleaks config"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Ignore placeholders and lockfiles"
+paths = [
+  '''(^|/)\.env\.example$''',
+  '''(^|/)package-lock\.json$''',
+  '''(^|/)poetry\.lock$''',
+  '''(^|/)go\.sum$''',
+]

@@ -1,0 +1,17 @@
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+id_rsa
+id_ed25519
+service-account*.json
+credentials.json
+secrets.*
+*.keystore
+*.jks
+keystore.properties
+local.properties
+.agents/state/
