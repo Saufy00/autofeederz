@@ -26,8 +26,16 @@ jobs:
           distribution: temurin
           java-version: "21"
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
+      - name: Ensure Android SDK 35 is installed
+        shell: bash
+        run: |
+          SDKMANAGER="${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager"
+          if [ ! -x "$SDKMANAGER" ]; then
+            SDKMANAGER="$(command -v sdkmanager)"
+          fi
+          set +o pipefail
+          yes | "$SDKMANAGER" --licenses > /dev/null || true
+          "$SDKMANAGER" --install "platform-tools" "platforms;android-35" "build-tools;35.0.0"
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
@@ -35,22 +43,46 @@ jobs:
           gradle-version: "8.13"
 
       - name: Check Gradle lockfile
+        id: lockfile
         shell: bash
         run: |
           if [ -f gradle.lockfile ] || [ -f app/gradle.lockfile ]; then
+            echo "present=true" >> "$GITHUB_OUTPUT"
             echo "Gradle lockfile present."
           elif [ "${{ github.event_name }}" = "pull_request" ] && [ "${{ github.base_ref }}" = "main" ]; then
-            echo "::error::gradle.lockfile is required before merging to main. Run bootstrap-locks workflow first."
+            echo "::error::gradle.lockfile is required before merging to main. Download gradle-wrapper-and-locks from the branch CI run and commit it."
             exit 1
           else
-            echo "::warning::gradle.lockfile not yet bootstrapped; run the bootstrap-locks workflow and commit the generated lockfiles."
+            echo "present=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::gradle.lockfile not yet committed; this run will generate and upload the gradle-wrapper-and-locks artifact."
           fi
 
       - name: Run ktlint, detekt, Android lint, and unit tests
+        if: steps.lockfile.outputs.present == 'true'
         run: gradle ktlintCheck detekt lint testDebugUnitTest
 
       - name: Build Debug and StagingRelease APKs
+        if: steps.lockfile.outputs.present == 'true'
         run: gradle assembleDebug assembleStagingRelease
+
+      - name: Bootstrap checks, APK builds, wrapper, and complete lockfiles
+        if: steps.lockfile.outputs.present != 'true'
+        shell: bash
+        run: |
+          gradle wrapper --gradle-version 8.13 --distribution-type bin
+          ./gradlew ktlintCheck detekt lint testDebugUnitTest assembleDebug assembleStagingRelease dependencies --write-locks
+
+      - name: Upload Gradle wrapper and lockfiles (bootstrap)
+        if: steps.lockfile.outputs.present != 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: gradle-wrapper-and-locks
+          path: |
+            gradlew
+            gradlew.bat
+            gradle/wrapper/**
+            *gradle.lockfile
+            */gradle.lockfile
 
       - name: Upload APK artifacts
         uses: actions/upload-artifact@v4
