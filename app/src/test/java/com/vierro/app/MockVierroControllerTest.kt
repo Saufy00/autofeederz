@@ -5,6 +5,7 @@ import com.vierro.app.ui.mock.ExportFormat
 import com.vierro.app.ui.mock.PendingConfirmation
 import com.vierro.app.ui.mock.TransportMode
 import com.vierro.app.ui.mock.VierroMockController
+import com.vierro.app.ui.mock.decodeBase64ToHex
 import com.vierro.app.ui.mock.decodeFaultBitmask
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -92,11 +93,13 @@ class MockVierroControllerTest {
     }
 
     @Test
-    fun rawDpWriteClampsBoundsAndRequiresConfirmation() {
+    fun rawDpWriteTracksModifiedResetAndSnapshotJson() {
         val controller = VierroMockController()
+        assertTrue(controller.state.modifiedDpIds.isEmpty())
 
         controller.updateIntDp(117, 99)
         assertEquals(30, controller.state.dpInt(117))
+        assertTrue(117 in controller.state.modifiedDpIds)
 
         controller.requestRawDpWrite(128, "222222")
         assertTrue(controller.state.pendingConfirmation is PendingConfirmation.RawDpWrite)
@@ -104,6 +107,22 @@ class MockVierroControllerTest {
 
         controller.confirmPendingAction()
         assertEquals("222222", controller.state.dp(128).value)
+        assertTrue(128 in controller.state.modifiedDpIds)
+        assertEquals("WRITE", controller.state.dpActivityLog.first().direction)
+
+        val snapshot = controller.buildDpSnapshotJson()
+        assertTrue(snapshot.contains("\"id\":128"))
+
+        controller.resetModifiedDps()
+        assertTrue(controller.state.modifiedDpIds.isEmpty())
+        assertEquals("111111", controller.state.dp(128).value)
+    }
+
+    @Test
+    fun decodeBase64ToHexFormatsAndHandlesInvalidInput() {
+        assertEquals("01", decodeBase64ToHex("AQ=="))
+        assertEquals("00 08 00 00", decodeBase64ToHex("AAgAAA=="))
+        assertEquals("Invalid Base64", decodeBase64ToHex("!!!"))
     }
 
     @Test
@@ -114,7 +133,7 @@ class MockVierroControllerTest {
         assertEquals(TransportMode.CLOUD, controller.state.transportMode)
 
         val csv = controller.buildExportPreview(ExportFormat.CSV)
-        assertTrue(csv.startsWith("id,cat,assignment,weight_g"))
+        assertTrue(csv.startsWith("id,cat,status,weight_g"))
         val json = controller.buildExportPreview(ExportFormat.JSON)
         assertTrue(json.startsWith("[") && json.endsWith("]"))
     }

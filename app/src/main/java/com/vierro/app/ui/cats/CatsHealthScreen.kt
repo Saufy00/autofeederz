@@ -39,6 +39,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.vierro.app.ui.components.FeatureHelp
+import com.vierro.app.ui.components.SectionHeaderWithInfo
 import com.vierro.app.ui.mock.AssignmentSource
 import com.vierro.app.ui.mock.CatProfile
 import com.vierro.app.ui.mock.ExportFormat
@@ -50,7 +52,25 @@ import com.vierro.app.ui.theme.LocalVierroStatusColors
 import com.vierro.app.ui.theme.monoTabularTextStyle
 import com.vierro.app.ui.theme.tabularTextStyle
 
-@OptIn(ExperimentalLayoutApi::class)
+private val CatProfilesHelp =
+    FeatureHelp(
+        title = "Cat Profiles & Weight Ranges",
+        whatItDoes = "Uses each cat's typical weight range to identify who used the box.",
+        howToUse =
+            "Tap Add Cat to set a name and min/max weight. If two cats share a weight " +
+                "range, any visit in that overlap is marked Needs check.",
+    )
+
+private val VisitHistoryHelp =
+    FeatureHelp(
+        title = "Visit History & Trends",
+        whatItDoes =
+            "Logs visit times, weights, and durations to help you spot changes in routine.",
+        howToUse =
+            "Tap any visit row to confirm or change which cat visited, or export your log " +
+                "for vet visits.",
+    )
+
 @Composable
 fun CatsHealthScreen(
     controller: VierroMockController,
@@ -90,14 +110,17 @@ fun CatsHealthScreen(
             CatSummarySection(cats = state.cats, visits = state.visits)
         }
         item {
+            SectionHeaderWithInfo(title = "Visit History", help = VisitHistoryHelp)
+        }
+        item {
             ExportRow(
                 onCsvClick = {
                     val csv = controller.buildExportPreview(ExportFormat.CSV)
                     exportPreview = ExportFormat.CSV to csv
                 },
                 onJsonClick = {
-                    exportPreview =
-                        ExportFormat.JSON to controller.buildExportPreview(ExportFormat.JSON)
+                    val json = controller.buildExportPreview(ExportFormat.JSON)
+                    exportPreview = ExportFormat.JSON to json
                 },
             )
         }
@@ -144,7 +167,6 @@ private fun CatsHealthDialogs(
             },
         )
     }
-
     if (showAddCatDialog) {
         AddCatDialog(
             onDismiss = onCloseAddCat,
@@ -154,7 +176,6 @@ private fun CatsHealthDialogs(
             },
         )
     }
-
     exportPreview?.let { (format, payload) ->
         ExportPreviewDialog(
             format = format,
@@ -247,11 +268,11 @@ private fun CatSummarySection(
         modifier = Modifier.fillMaxWidth(),
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
-            Text(
-                text = "Weight Bands & Logged Visits",
-                style = MaterialTheme.typography.titleMedium,
+            SectionHeaderWithInfo(
+                title = "Cat Profiles & Weight Ranges",
+                help = CatProfilesHelp,
             )
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(6.dp))
             cats.forEachIndexed { index, cat ->
                 if (index > 0) {
                     HorizontalDivider(
@@ -269,7 +290,7 @@ private fun CatSummarySection(
                     Column {
                         Text(cat.name, style = MaterialTheme.typography.bodyMedium)
                         Text(
-                            text = "Band $minKg-$maxKg kg",
+                            text = "Range $minKg-$maxKg kg",
                             style = tabularTextStyle(MaterialTheme.typography.labelMedium),
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -332,7 +353,7 @@ private fun VisitLogRow(
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = catName ?: "Unassigned — Tap to Assign",
+                    text = catName ?: "Which cat visited? Tap to choose",
                     style = MaterialTheme.typography.titleMedium,
                 )
                 Text(
@@ -370,7 +391,7 @@ private fun ReassignVisitDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Assign Visit (${formatWeightKg(visit.weightGrams)} kg)") },
+        title = { Text("Who visited? (${formatWeightKg(visit.weightGrams)} kg)") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Select which cat used the litter box at ${visit.timestampLabel}:")
@@ -385,7 +406,7 @@ private fun ReassignVisitDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = onDismiss) { Text("Cancel") }
+            TextButton(onClick = onDismiss) { Text("Close") }
         },
     )
 }
@@ -435,7 +456,7 @@ private fun AddCatDialog(
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancel") }
+            TextButton(onClick = onDismiss) { Text("Close") }
         },
     )
 }
@@ -448,7 +469,7 @@ private fun ExportPreviewDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("${format.name} Export Preview (Mock)") },
+        title = { Text("${format.name} Export Preview") },
         text = {
             Text(
                 text = payload,

@@ -30,6 +30,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.vierro.app.ui.components.FeatureHelp
+import com.vierro.app.ui.components.FeatureInfoButton
 import com.vierro.app.ui.mock.AssignmentSource
 import com.vierro.app.ui.mock.CatProfile
 import com.vierro.app.ui.mock.FeederStub
@@ -40,6 +42,38 @@ import com.vierro.app.ui.mock.formatHundredthsLbs
 import com.vierro.app.ui.mock.formatWeightKg
 import com.vierro.app.ui.theme.LocalVierroStatusColors
 import com.vierro.app.ui.theme.tabularTextStyle
+
+private val AdeliyoCardHelp =
+    FeatureHelp(
+        title = "Adeliyo Litter Box",
+        whatItDoes =
+            "Shows live status, the latest cat weight, today's visit count, and quick " +
+                "clean or air-freshen actions.",
+        howToUse =
+            "Tap Clean Now to run a scoop cycle or Freshen Air to run the deodorizer. " +
+                "Try Sample Visit lets you preview how a new cat visit is logged.",
+    )
+
+private val RecentVisitsHelp =
+    FeatureHelp(
+        title = "Recent Visits",
+        whatItDoes =
+            "Automatically matches each litter box visit to a cat using their saved " +
+                "weight range.",
+        howToUse =
+            "When two cats have similar weights, tap Needs check on the Cats tab to " +
+                "confirm who visited.",
+    )
+
+private val AutoFeederHelp =
+    FeatureHelp(
+        title = "Automatic Pet Feeder",
+        whatItDoes =
+            "Placeholder for your pet feeder so all pet devices live in one dashboard.",
+        howToUse =
+            "Meal scheduling, portion dispensing, and low-food alerts will unlock in a " +
+                "later milestone.",
+    )
 
 @Composable
 fun DashboardScreen(
@@ -88,8 +122,14 @@ private fun AdeliyoPrimaryCard(
     val statusText =
         when {
             isCleaning -> "Cleaning in progress"
-            isDeodorizing -> "Deodorizing"
-            else -> "Idle · Ready"
+            isDeodorizing -> "Freshening air"
+            else -> "Ready"
+        }
+    val badgeLabel =
+        when {
+            isBinFull -> "Bin Full"
+            faults.isHealthy -> "Healthy"
+            else -> "Check Box"
         }
 
     Surface(
@@ -99,33 +139,11 @@ private fun AdeliyoPrimaryCard(
         modifier = Modifier.fillMaxWidth(),
     ) {
         Column(modifier = Modifier.padding(18.dp)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column {
-                    Text(
-                        text = "Adeliyo Litter Box",
-                        style = MaterialTheme.typography.titleLarge,
-                    )
-                    Text(
-                        text = statusText,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                val statusLabel =
-                    when {
-                        isBinFull -> "Bin Full"
-                        faults.isHealthy -> "Healthy"
-                        else -> "Fault"
-                    }
-                HealthStatusChip(
-                    isHealthy = faults.isHealthy && !isBinFull,
-                    label = statusLabel,
-                )
-            }
+            AdeliyoCardHeader(
+                statusText = statusText,
+                isHealthy = faults.isHealthy && !isBinFull,
+                badgeLabel = badgeLabel,
+            )
             Spacer(modifier = Modifier.height(16.dp))
             TelemetryMetricRow(state = state)
             Spacer(modifier = Modifier.height(16.dp))
@@ -142,6 +160,35 @@ private fun AdeliyoPrimaryCard(
 }
 
 @Composable
+private fun AdeliyoCardHeader(
+    statusText: String,
+    isHealthy: Boolean,
+    badgeLabel: String,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = "Adeliyo Litter Box",
+                    style = MaterialTheme.typography.titleLarge,
+                )
+                FeatureInfoButton(help = AdeliyoCardHelp)
+            }
+            Text(
+                text = statusText,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        HealthStatusChip(isHealthy = isHealthy, label = badgeLabel)
+    }
+}
+
+@Composable
 private fun SimulateVisitButton(onClick: () -> Unit) {
     OutlinedButton(
         onClick = onClick,
@@ -153,7 +200,7 @@ private fun SimulateVisitButton(onClick: () -> Unit) {
             modifier = Modifier.size(18.dp),
         )
         Spacer(modifier = Modifier.width(8.dp))
-        Text("Simulate Cat Visit (4.42 kg)")
+        Text("Try Sample Visit (4.42 kg)")
     }
 }
 
@@ -209,12 +256,12 @@ private fun TelemetryMetricRow(state: VierroMockUiState) {
         MetricCell(
             label = "Visits Today",
             value = "$visitsToday",
-            subValue = "DP 7",
+            subValue = "since midnight",
         )
         MetricCell(
             label = "Duration",
             value = "${lastDuration}s",
-            subValue = "DP 8",
+            subValue = "last visit",
         )
     }
 }
@@ -270,7 +317,7 @@ private fun ActionButtonRow(
             onClick = onDeodorizeClick,
             modifier = Modifier.weight(1f),
         ) {
-            Text(if (isDeodorizing) "Stop Deodorize" else "Deodorize")
+            Text(if (isDeodorizing) "Stop Freshening" else "Freshen Air")
         }
     }
 }
@@ -294,10 +341,13 @@ private fun RecentVisitsSection(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(
-                    text = "Recent Visits",
-                    style = MaterialTheme.typography.titleMedium,
-                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = "Recent Visits",
+                        style = MaterialTheme.typography.titleMedium,
+                    )
+                    FeatureInfoButton(help = RecentVisitsHelp)
+                }
                 OutlinedButton(onClick = onViewAll) {
                     Text("All Visits")
                 }
@@ -310,41 +360,48 @@ private fun RecentVisitsSection(
                         color = MaterialTheme.colorScheme.outlineVariant,
                     )
                 }
-                val catLabel = visit.catId?.let { catNames[it] } ?: "Unassigned (Ambiguous)"
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    Column {
-                        Text(
-                            text = catLabel,
-                            style = MaterialTheme.typography.bodyMedium,
-                        )
-                        Text(
-                            text = "${visit.timestampLabel} · ${visit.sourceLabel}",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    Column(horizontalAlignment = Alignment.End) {
-                        Text(
-                            text = "${formatWeightKg(visit.weightGrams)} kg",
-                            style = tabularTextStyle(MaterialTheme.typography.bodyMedium),
-                        )
-                        val tagColor =
-                            if (visit.assignmentSource == AssignmentSource.AMBIGUOUS) {
-                                MaterialTheme.colorScheme.tertiary
-                            } else {
-                                MaterialTheme.colorScheme.onSurfaceVariant
-                            }
-                        Text(
-                            text = visit.assignmentSource.label,
-                            style = MaterialTheme.typography.labelMedium,
-                            color = tagColor,
-                        )
-                    }
-                }
+                RecentVisitItemRow(visit = visit, catName = visit.catId?.let { catNames[it] })
             }
+        }
+    }
+}
+
+@Composable
+private fun RecentVisitItemRow(
+    visit: LitterVisit,
+    catName: String?,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+        Column {
+            Text(
+                text = catName ?: "Which cat visited? Tap to choose",
+                style = MaterialTheme.typography.bodyMedium,
+            )
+            Text(
+                text = "${visit.timestampLabel} · ${visit.sourceLabel}",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Column(horizontalAlignment = Alignment.End) {
+            Text(
+                text = "${formatWeightKg(visit.weightGrams)} kg",
+                style = tabularTextStyle(MaterialTheme.typography.bodyMedium),
+            )
+            val tagColor =
+                if (visit.assignmentSource == AssignmentSource.AMBIGUOUS) {
+                    MaterialTheme.colorScheme.tertiary
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                }
+            Text(
+                text = visit.assignmentSource.label,
+                style = MaterialTheme.typography.labelMedium,
+                color = tagColor,
+            )
         }
     }
 }
@@ -362,10 +419,16 @@ private fun AutoFeederSlotCard(stub: FeederStub) {
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(
-                    text = stub.name,
-                    style = MaterialTheme.typography.titleMedium,
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.weight(1f),
+                ) {
+                    Text(
+                        text = stub.name,
+                        style = MaterialTheme.typography.titleMedium,
+                    )
+                    FeatureInfoButton(help = AutoFeederHelp)
+                }
                 Surface(
                     shape = RoundedCornerShape(999.dp),
                     color = MaterialTheme.colorScheme.surface,

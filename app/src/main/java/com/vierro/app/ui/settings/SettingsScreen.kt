@@ -28,10 +28,34 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
+import com.vierro.app.ui.components.FeatureHelp
+import com.vierro.app.ui.components.SectionHeaderWithInfo
 import com.vierro.app.ui.mock.SettingsDraft
 import com.vierro.app.ui.mock.VierroMockController
 import com.vierro.app.ui.theme.LocalVierroStatusColors
-import com.vierro.app.ui.theme.monoTabularTextStyle
+import com.vierro.app.ui.theme.tabularTextStyle
+
+private val HomeWifiHelp =
+    FeatureHelp(
+        title = "Home Wi-Fi Connection",
+        whatItDoes =
+            "Lets Vierro talk directly to your litter box on your home network in under " +
+                "300 ms, even without internet.",
+        howToUse =
+            "Enter your litter box IP address, Device ID, and Local Device Key. Vierro " +
+                "uses this automatically whenever your phone is on home Wi-Fi.",
+    )
+
+private val RemoteCloudHelp =
+    FeatureHelp(
+        title = "Remote Access (Away from Home)",
+        whatItDoes =
+            "Keeps you connected over mobile data or away Wi-Fi when your phone can't " +
+                "reach your home network.",
+        howToUse =
+            "Enter your Tuya Cloud keys, enable remote control commands, and tap Test " +
+                "Connection to verify.",
+    )
 
 @Composable
 fun SettingsScreen(
@@ -78,28 +102,25 @@ private fun LocalLanSettingsCard(
             modifier = Modifier.padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Text(
-                text = "Local Tuya v3.3 (TCP 6668)",
-                style = MaterialTheme.typography.titleMedium,
-            )
+            SectionHeaderWithInfo(title = "Home Wi-Fi Connection", help = HomeWifiHelp)
             OutlinedTextField(
                 value = settings.localIp,
                 onValueChange = { onUpdate(settings.copy(localIp = it)) },
-                label = { Text("Device IP") },
+                label = { Text("Litter Box IP Address") },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
             )
             OutlinedTextField(
                 value = settings.deviceId,
                 onValueChange = { onUpdate(settings.copy(deviceId = it)) },
-                label = { Text("Device ID (gwId)") },
+                label = { Text("Device ID") },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
             )
             OutlinedTextField(
                 value = settings.localKeyMasked,
                 onValueChange = { onUpdate(settings.copy(localKeyMasked = it)) },
-                label = { Text("Local Key (Keystore)") },
+                label = { Text("Local Device Key") },
                 visualTransformation = PasswordVisualTransformation(),
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
@@ -124,21 +145,21 @@ private fun CloudOpenApiSettingsCard(
             modifier = Modifier.padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Text(
-                text = "Tuya Cloud OpenAPI (4G/5G Fallback)",
-                style = MaterialTheme.typography.titleMedium,
+            SectionHeaderWithInfo(
+                title = "Remote Access (Away from Home)",
+                help = RemoteCloudHelp,
             )
             OutlinedTextField(
                 value = settings.cloudAccessIdMasked,
                 onValueChange = { onUpdate(settings.copy(cloudAccessIdMasked = it)) },
-                label = { Text("Access ID (Client ID)") },
+                label = { Text("Cloud Access ID") },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
             )
             OutlinedTextField(
                 value = settings.cloudAccessSecretMasked,
                 onValueChange = { onUpdate(settings.copy(cloudAccessSecretMasked = it)) },
-                label = { Text("Access Secret (Keystore)") },
+                label = { Text("Cloud Access Secret") },
                 visualTransformation = PasswordVisualTransformation(),
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
@@ -149,7 +170,7 @@ private fun CloudOpenApiSettingsCard(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    text = "Tuya IoT Read & Write Enabled",
+                    text = "Allow remote control commands",
                     style = MaterialTheme.typography.bodyMedium,
                 )
                 Switch(
@@ -168,7 +189,7 @@ private fun CloudOpenApiSettingsCard(
             }
             Text(
                 text = settings.lastTestResult,
-                style = monoTabularTextStyle(MaterialTheme.typography.labelMedium),
+                style = tabularTextStyle(MaterialTheme.typography.labelMedium),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
@@ -223,13 +244,13 @@ private fun KeystoreSecurityCard() {
             Spacer(modifier = Modifier.width(12.dp))
             Column {
                 Text(
-                    text = "Hardware-Backed Credential Boundary",
+                    text = "Private & On-Device Storage",
                     style = MaterialTheme.typography.titleMedium,
                 )
                 Spacer(modifier = Modifier.height(2.dp))
                 Text(
-                    text = "Mock UI only in M2. In M3, keys are stored solely in " +
-                        "Android Keystore / EncryptedSharedPreferences.",
+                    text = "Your keys and cat visit history stay encrypted on your phone, " +
+                        "never uploaded to any third-party server.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

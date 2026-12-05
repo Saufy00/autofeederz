@@ -42,6 +42,8 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.vierro.app.ui.cats.CatsHealthScreen
+import com.vierro.app.ui.components.FeatureHelp
+import com.vierro.app.ui.components.FeatureInfoButton
 import com.vierro.app.ui.controls.ControlsScreen
 import com.vierro.app.ui.dashboard.DashboardScreen
 import com.vierro.app.ui.dplab.DpLabScreen
@@ -51,6 +53,17 @@ import com.vierro.app.ui.mock.VierroMockController
 import com.vierro.app.ui.settings.SettingsScreen
 import com.vierro.app.ui.theme.LocalVierroStatusColors
 import com.vierro.app.ui.theme.VierroTheme
+
+private val ConnectionHelp =
+    FeatureHelp(
+        title = "Automatic Connection Mode",
+        whatItDoes =
+            "Shows whether Vierro is talking directly over Home Wi-Fi or remotely via " +
+                "Cloud.",
+        howToUse =
+            "Vierro switches automatically when you leave home. Tap the pill here to " +
+                "preview each connection state.",
+    )
 
 enum class VierroTab(
     val label: String,
@@ -165,11 +178,16 @@ private fun VierroTopBar(
             )
         },
         actions = {
-            TransportPill(
-                mode = transportMode,
-                onClick = onTransportClick,
-                modifier = Modifier.padding(end = 12.dp),
-            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.padding(end = 8.dp),
+            ) {
+                TransportPill(
+                    mode = transportMode,
+                    onClick = onTransportClick,
+                )
+                FeatureInfoButton(help = ConnectionHelp)
+            }
         },
     )
 }
@@ -235,27 +253,36 @@ private fun ConfirmationGuardDialog(
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val (title, body) =
+    val (title, body, actionLabel) =
         when (pending) {
             PendingConfirmation.EmptyLitter ->
-                "Confirm Empty All Litter?" to
-                    "This writes DP 102 (empty=true) and dumps all litter into the waste bin."
+                Triple(
+                    "Empty all litter?",
+                    "This dumps all remaining litter into the waste drawer.",
+                    "Empty Litter",
+                )
             PendingConfirmation.WeightCalibration ->
-                "Confirm Weight Calibration?" to
-                    "Ensure the drum is empty before writing DP 115 (calibration=true)."
+                Triple(
+                    "Zero the weight scale?",
+                    "Make sure no cat is inside and litter is at the fill line.",
+                    "Zero Scale",
+                )
             is PendingConfirmation.RawDpWrite ->
-                "Confirm Raw DP ${pending.dpId} Write?" to
-                    "Write \"${pending.newValue}\" to DP ${pending.dpId} (${pending.code})?"
+                Triple(
+                    "Confirm Raw DP ${pending.dpId} Write?",
+                    "Write \"${pending.newValue}\" to DP ${pending.dpId} (${pending.code})?",
+                    "Write DP",
+                )
         }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
         text = { Text(body) },
         confirmButton = {
-            TextButton(onClick = onConfirm) { Text("Confirm") }
+            TextButton(onClick = onConfirm) { Text(actionLabel) }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancel") }
+            TextButton(onClick = onDismiss) { Text("Close") }
         },
     )
 }

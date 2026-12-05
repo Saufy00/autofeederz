@@ -3,13 +3,14 @@ package com.vierro.app.ui.mock
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import java.util.Base64
 import java.util.Locale
 import kotlin.math.roundToInt
 
 enum class TransportMode(val label: String) {
-    LOCAL("LOCAL"),
-    CLOUD("CLOUD"),
-    OFFLINE("OFFLINE"),
+    LOCAL("Home Wi-Fi"),
+    CLOUD("Remote Cloud"),
+    OFFLINE("Offline"),
 }
 
 enum class DpEvidence(val label: String) {
@@ -37,6 +38,15 @@ data class DpEntry(
     val cautionOem: Boolean = false,
 )
 
+data class DpActivityEvent(
+    val id: Int,
+    val direction: String,
+    val dpId: Int,
+    val code: String,
+    val value: String,
+    val transport: String,
+)
+
 data class FaultFlags(
     val motorFault: Boolean,
     val programFault: Boolean,
@@ -53,6 +63,16 @@ fun decodeFaultBitmask(mask: Int): FaultFlags =
         gSensorFault = (mask and 4) != 0,
     )
 
+fun decodeBase64ToHex(base64: String): String =
+    runCatching {
+        val bytes = Base64.getDecoder().decode(base64.trim())
+        if (bytes.isEmpty()) {
+            "(empty)"
+        } else {
+            bytes.joinToString(" ") { b -> String.format(Locale.US, "%02X", b) }
+        }
+    }.getOrElse { "Invalid Base64" }
+
 data class CatProfile(
     val id: String,
     val name: String,
@@ -62,9 +82,9 @@ data class CatProfile(
 )
 
 enum class AssignmentSource(val label: String) {
-    AUTO("AUTO"),
-    MANUAL("MANUAL"),
-    AMBIGUOUS("AMBIGUOUS"),
+    AUTO("Matched"),
+    MANUAL("Confirmed"),
+    AMBIGUOUS("Needs check"),
 }
 
 data class LitterVisit(
@@ -126,6 +146,8 @@ data class VierroMockUiState(
     val alerts: List<HealthAlert>,
     val feederStub: FeederStub,
     val settings: SettingsDraft,
+    val dpActivityLog: List<DpActivityEvent> = emptyList(),
+    val modifiedDpIds: Set<Int> = emptySet(),
     val pendingConfirmation: PendingConfirmation? = null,
     val statusBanner: String? = null,
 ) {
@@ -175,7 +197,7 @@ private fun seedVisits(): List<LitterVisit> =
             weightGrams = 4420,
             durationSec = 24,
             timestampLabel = "Today, 17:42",
-            sourceLabel = "LOCAL_PUSH",
+            sourceLabel = "Home Wi-Fi",
         ),
         LitterVisit(
             id = "visit_102",
@@ -184,7 +206,7 @@ private fun seedVisits(): List<LitterVisit> =
             weightGrams = 5482,
             durationSec = 28,
             timestampLabel = "Today, 15:18",
-            sourceLabel = "LOCAL_PUSH",
+            sourceLabel = "Home Wi-Fi",
         ),
         LitterVisit(
             id = "visit_103",
@@ -193,7 +215,7 @@ private fun seedVisits(): List<LitterVisit> =
             weightGrams = 4080,
             durationSec = 19,
             timestampLabel = "Today, 12:04",
-            sourceLabel = "CLOUD_LOG",
+            sourceLabel = "Cloud Sync",
         ),
         LitterVisit(
             id = "visit_104",
@@ -202,7 +224,7 @@ private fun seedVisits(): List<LitterVisit> =
             weightGrams = 4460,
             durationSec = 31,
             timestampLabel = "Today, 08:50",
-            sourceLabel = "LOCAL_PUSH",
+            sourceLabel = "Home Wi-Fi",
         ),
         LitterVisit(
             id = "visit_105",
@@ -211,7 +233,7 @@ private fun seedVisits(): List<LitterVisit> =
             weightGrams = 5510,
             durationSec = 22,
             timestampLabel = "Yesterday, 22:15",
-            sourceLabel = "CLOUD_LOG",
+            sourceLabel = "Cloud Sync",
         ),
     )
 
@@ -220,10 +242,17 @@ private fun seedAlerts(): List<HealthAlert> =
         HealthAlert(
             id = "alert_1",
             catName = "Oyen",
-            title = "Higher visit frequency today",
-            detail = "3 visits in 12h vs 1.8 daily baseline. Informational trend only, " +
+            title = "More visits than usual today",
+            detail = "3 visits in 12h vs 1.8 daily average. Informational trend only, " +
                 "not a veterinary diagnosis.",
         ),
+    )
+
+private fun seedActivityLog(): List<DpActivityEvent> =
+    listOf(
+        DpActivityEvent(1, "PUSH", 6, "cat_weight", "5482", "LOCAL"),
+        DpActivityEvent(2, "PUSH", 8, "excretion_time_day", "28", "LOCAL"),
+        DpActivityEvent(3, "QUERY", 22, "fault", "0", "LOCAL"),
     )
 
 fun createInitialMockUiState(): VierroMockUiState =
@@ -235,9 +264,9 @@ fun createInitialMockUiState(): VierroMockUiState =
         alerts = seedAlerts(),
         feederStub =
             FeederStub(
-                name = "AJCloud Automatic Pet Feeder",
-                statusLabel = "Protocol mapped · Adapter in M6",
-                summary = "Cloud dispense, schedules, and jam/low-food logs planned for M6.",
+                name = "Automatic Pet Feeder",
+                statusLabel = "Coming soon",
+                summary = "Schedule meals, dispense portions, and get low-food or jam alerts.",
             ),
         settings =
             SettingsDraft(
@@ -247,9 +276,10 @@ fun createInitialMockUiState(): VierroMockUiState =
                 cloudAccessIdMasked = "placeholder-access-id",
                 cloudAccessSecretMasked = "placeholder-access-secret",
                 readWritePermissionGranted = true,
-                trialExpiryReminder = "Extend Tuya IoT Core trial before ~2026-12-16",
-                lastTestResult = "Not tested yet (mock prototype)",
+                trialExpiryReminder = "Renew your free Tuya Cloud trial before ~2026-12-16",
+                lastTestResult = "Not tested yet",
             ),
+        dpActivityLog = seedActivityLog(),
     )
 
 class VierroMockController(
@@ -258,8 +288,10 @@ class VierroMockController(
     var state by mutableStateOf(initialState)
         private set
 
+    private val baselineValues = seedAdeliyoDpCatalog().associate { it.id to it.value }
     private var nextVisitSeq = 200
     private var nextCatSeq = 10
+    private var nextEventSeq = 10
 
     fun cycleTransportMode() {
         val next =
@@ -271,28 +303,28 @@ class VierroMockController(
         state =
             state.copy(
                 transportMode = next,
-                statusBanner = "Transport switched to ${next.label} (mock).",
+                statusBanner = "Switched to ${next.label} mode.",
             )
     }
 
     fun startCleanCycle() {
-        updateDp(101, "true")
-        updateDp(105, "false")
-        state = state.copy(statusBanner = "Clean cycle started (DP 101=true, DP 105 disarmed).")
+        updateDp(101, "true", "WRITE")
+        updateDp(105, "false", "PUSH")
+        state = state.copy(statusBanner = "Cleaning started · Auto-clean paused until finished.")
     }
 
     fun finishCleanCycle() {
-        updateDp(101, "false")
+        updateDp(101, "false", "WRITE")
         val autoDeo = state.dpBool(126)
         if (autoDeo) {
-            updateDp(120, "true")
+            updateDp(120, "true", "PUSH")
         }
-        updateDp(105, "true")
+        updateDp(105, "true", "PUSH")
         val msg =
             if (autoDeo) {
-                "Clean finished: auto-deodorize triggered (DP 120=true) and DP 105 re-armed."
+                "Cleaning finished · Air freshener started."
             } else {
-                "Clean finished and DP 105 re-armed."
+                "Cleaning finished · Auto-clean ready."
             }
         state = state.copy(statusBanner = msg)
     }
@@ -310,8 +342,8 @@ class VierroMockController(
             }
             else -> {
                 val next = !state.dpBool(dpId)
-                updateDp(dpId, next.toString())
-                state = state.copy(statusBanner = "DP $dpId (${state.dp(dpId).code}) -> $next")
+                updateDp(dpId, next.toString(), "WRITE")
+                state = state.copy(statusBanner = "Setting updated.")
             }
         }
     }
@@ -328,7 +360,7 @@ class VierroMockController(
                 127 -> value.coerceIn(100, 2000)
                 else -> value
             }
-        updateDp(dpId, clamped.toString())
+        updateDp(dpId, clamped.toString(), "WRITE")
     }
 
     fun requestRawDpWrite(
@@ -353,27 +385,27 @@ class VierroMockController(
         val pending = state.pendingConfirmation ?: return
         when (pending) {
             PendingConfirmation.EmptyLitter -> {
-                updateDp(102, "true")
+                updateDp(102, "true", "WRITE")
                 state =
                     state.copy(
                         pendingConfirmation = null,
-                        statusBanner = "Confirmed: Empty All Litter triggered (DP 102=true).",
+                        statusBanner = "Emptying all litter into the waste bin.",
                     )
             }
             PendingConfirmation.WeightCalibration -> {
-                updateDp(115, "true")
+                updateDp(115, "true", "WRITE")
                 state =
                     state.copy(
                         pendingConfirmation = null,
-                        statusBanner = "Confirmed: Weight calibration started (DP 115=true).",
+                        statusBanner = "Weight scale zeroed.",
                     )
             }
             is PendingConfirmation.RawDpWrite -> {
-                updateDp(pending.dpId, pending.newValue)
+                updateDp(pending.dpId, pending.newValue, "WRITE")
                 state =
                     state.copy(
                         pendingConfirmation = null,
-                        statusBanner = "Confirmed: DP ${pending.dpId} (${pending.code}) " +
+                        statusBanner = "DP ${pending.dpId} (${pending.code}) " +
                             "set to ${pending.newValue}.",
                     )
             }
@@ -382,6 +414,37 @@ class VierroMockController(
 
     fun dismissPendingAction() {
         state = state.copy(pendingConfirmation = null)
+    }
+
+    fun resetModifiedDps() {
+        val restored = seedAdeliyoDpCatalog()
+        nextEventSeq += 1
+        val event =
+            DpActivityEvent(
+                id = nextEventSeq,
+                direction = "RESET",
+                dpId = 0,
+                code = "all_dps",
+                value = "baseline",
+                transport = state.transportMode.name,
+            )
+        state =
+            state.copy(
+                dps = restored,
+                modifiedDpIds = emptySet(),
+                dpActivityLog = (listOf(event) + state.dpActivityLog).take(25),
+                statusBanner = "All 30 DPs reset to baseline snapshot.",
+            )
+    }
+
+    fun buildDpSnapshotJson(): String {
+        val rows =
+            state.dps.joinToString(",\n") { dp ->
+                val escapedVal = dp.value.replace("\"", "\\\"")
+                "  {\"id\":${dp.id},\"code\":\"${dp.code}\"," +
+                    "\"type\":\"${dp.type.name}\",\"value\":\"$escapedVal\"}"
+            }
+        return "[\n$rows\n]"
     }
 
     fun simulateCatVisit(
@@ -405,18 +468,18 @@ class VierroMockController(
                 weightGrams = weightGrams,
                 durationSec = durationSec,
                 timestampLabel = "Just now",
-                sourceLabel = "LOCAL_PUSH",
+                sourceLabel = "Home Wi-Fi",
             )
-        updateDp(6, weightGrams.toString())
-        updateDp(129, lbsHundredths.toString())
-        updateDp(8, durationSec.toString())
-        updateDp(7, (state.dpInt(7) + 1).toString())
-        updateDp(123, (state.dpInt(123) + 1).toString())
+        updateDp(6, weightGrams.toString(), "PUSH")
+        updateDp(129, lbsHundredths.toString(), "PUSH")
+        updateDp(8, durationSec.toString(), "PUSH")
+        updateDp(7, (state.dpInt(7) + 1).toString(), "PUSH")
+        updateDp(123, (state.dpInt(123) + 1).toString(), "PUSH")
+        val catLabel = state.cats.firstOrNull { it.id == catId }?.name ?: "Needs check"
         state =
             state.copy(
                 visits = listOf(newVisit) + state.visits,
-                statusBanner = "Simulated exit: ${formatWeightKg(weightGrams)} kg " +
-                    "(${source.label}).",
+                statusBanner = "New visit logged: ${formatWeightKg(weightGrams)} kg ($catLabel).",
             )
     }
 
@@ -436,7 +499,7 @@ class VierroMockController(
         state =
             state.copy(
                 visits = updated,
-                statusBanner = "Visit reassigned to $catName.",
+                statusBanner = "Visit confirmed for $catName.",
             )
     }
 
@@ -473,11 +536,11 @@ class VierroMockController(
         val result =
             when (state.transportMode) {
                 TransportMode.LOCAL ->
-                    "LAN OK: ${state.settings.localIp}:6668 responded in 42 ms (mock)"
+                    "Connected over Home Wi-Fi (${state.settings.localIp}, 42 ms)"
                 TransportMode.CLOUD ->
-                    "Cloud OK: openapi.tuyaus.com shadow read in 210 ms (mock)"
+                    "Connected via Remote Cloud (210 ms)"
                 TransportMode.OFFLINE ->
-                    "Offline: switch to LOCAL or CLOUD to test connectivity."
+                    "Offline: switch to Home Wi-Fi or Remote Cloud to test."
             }
         state =
             state.copy(
@@ -490,7 +553,7 @@ class VierroMockController(
         val catLookup = state.cats.associateBy { it.id }
         return when (format) {
             ExportFormat.CSV -> {
-                val header = "id,cat,assignment,weight_g,duration_s,time,source"
+                val header = "id,cat,status,weight_g,duration_s,time,source"
                 val rows =
                     state.visits.joinToString("\n") { v ->
                         val catName = v.catId?.let { catLookup[it]?.name } ?: "Unassigned"
@@ -519,13 +582,33 @@ class VierroMockController(
     private fun updateDp(
         dpId: Int,
         newValue: String,
+        direction: String,
     ) {
+        val updatedDps =
+            state.dps.map { entry ->
+                if (entry.id == dpId) entry.copy(value = newValue) else entry
+            }
+        val modified =
+            updatedDps
+                .filter { baselineValues[it.id] != it.value }
+                .map { it.id }
+                .toSet()
+        val code = updatedDps.first { it.id == dpId }.code
+        nextEventSeq += 1
+        val event =
+            DpActivityEvent(
+                id = nextEventSeq,
+                direction = direction,
+                dpId = dpId,
+                code = code,
+                value = newValue,
+                transport = state.transportMode.name,
+            )
         state =
             state.copy(
-                dps =
-                    state.dps.map { entry ->
-                        if (entry.id == dpId) entry.copy(value = newValue) else entry
-                    },
+                dps = updatedDps,
+                modifiedDpIds = modified,
+                dpActivityLog = (listOf(event) + state.dpActivityLog).take(25),
             )
     }
 }
