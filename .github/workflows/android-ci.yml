@@ -1,0 +1,124 @@
+name: android-ci
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+      - "chore/**"
+      - "feat/**"
+      - "fix/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  android-p5gate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Ensure Android SDK 35 is installed
+        shell: bash
+        run: |
+          SDKMANAGER="${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager"
+          if [ ! -x "$SDKMANAGER" ]; then
+            SDKMANAGER="$(command -v sdkmanager)"
+          fi
+          set +o pipefail
+          yes | "$SDKMANAGER" --licenses > /dev/null || true
+          "$SDKMANAGER" --install "platform-tools" "platforms;android-35" "build-tools;35.0.0"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.13"
+
+      - name: Check Gradle lockfile
+        id: lockfile
+        shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+        run: |
+          if [ -f app/gradle.lockfile ]; then
+            echo "present=true" >> "$GITHUB_OUTPUT"
+            echo "app/gradle.lockfile present."
+          elif [ "$EVENT_NAME" = "pull_request" ]; then
+            echo "::error::app/gradle.lockfile is required on pull requests. Commit it from the branch CI artifact first."
+            exit 1
+          else
+            echo "present=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::app/gradle.lockfile not yet committed; this run will generate and upload the gradle-wrapper-and-locks artifact."
+          fi
+
+      - name: Run ktlint, detekt, Android lint, and unit tests
+        if: steps.lockfile.outputs.present == 'true'
+        run: ./gradlew ktlintCheck detekt lint testDebugUnitTest
+
+      - name: Build Debug and StagingRelease APKs
+        if: steps.lockfile.outputs.present == 'true'
+        run: ./gradlew assembleDebug assembleStagingRelease -PallowDebugStagingSigning=true
+
+      - name: Bootstrap checks, APK builds, wrapper, and complete lockfiles
+        if: steps.lockfile.outputs.present != 'true'
+        shell: bash
+        run: |
+          gradle wrapper --gradle-version 8.13 --distribution-type bin
+          ./gradlew ktlintCheck detekt lint testDebugUnitTest assembleDebug assembleStagingRelease :app:dependencies -PallowDebugStagingSigning=true --write-locks
+
+      - name: Upload Gradle wrapper and lockfiles (bootstrap)
+        if: steps.lockfile.outputs.present != 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: gradle-wrapper-and-locks
+          path: |
+            gradlew
+            gradlew.bat
+            gradle/wrapper/**
+            *gradle.lockfile
+            */gradle.lockfile
+
+      - name: Upload APK artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: vierro-apks
+          path: |
+            app/build/outputs/apk/debug/*.apk
+            app/build/outputs/apk/stagingRelease/*.apk
+
+  security-p5gate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Gitleaks secret scan
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Semgrep SAST
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Run Semgrep (Kotlin + Secrets)
+        run: |
+          pip install semgrep==1.188.0
+          semgrep scan --metrics=off --config p/kotlin --config p/secrets --error
+
+      - name: Run OSV-Scanner
+        uses: google/osv-scanner-action/osv-scanner-action@v2.0.1
+        with:
+          scan-args: |-
+            -r .

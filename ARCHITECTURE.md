@@ -1,8 +1,9 @@
 # System Architecture — Vierro
 
 ## 1. Tech Stack
-- **Language & UI:** Kotlin `2.1.21` + Jetpack Compose Material 3 (`Compose BOM 2026.11.01`, `material3-window-size-class`).
-- **Build & Dependency Locking:** Gradle `8.13`, Android Gradle Plugin `8.13.0`, KSP `2.1.21-2.0.1`, Detekt `1.23.8`, Ktlint Gradle `12.2.0` on Eclipse Temurin OpenJDK 21 LTS (`compileSdk = 35`, `targetSdk = 35`, `minSdk = 29`) with `dependencyLocking { lockAllConfigurations() }` and committed `gradle.lockfile`. *Rationale: AGP 9.0 breaks Detekt 1.x and older Ktlint plugins via built-in Kotlin DSL removal; AGP 8.13 + Kotlin 2.1.21 gives rock-solid `P5Gate` compatibility.*
+- **Language & UI:** Kotlin `2.1.21` (`org.jetbrains.kotlin.plugin.compose 2.1.21`) + Jetpack Compose Material 3 (`Compose BOM 2025.06.00`, `material3-window-size-class`).
+- **Build & Dependency Locking:** Gradle `8.13`, Android Gradle Plugin `8.10.1`, KSP `2.1.21-2.0.1`, Room `2.8.5`, Detekt `1.23.8`, Ktlint Gradle `12.2.0` (`compileSdk = 35`, `targetSdk = 35`, `minSdk = 29`) with `dependencyLocking { lockAllConfigurations() }` and committed `app/gradle.lockfile`.
+- **Build Environment:** GitHub Actions (`ubuntu-latest`, Eclipse Temurin JDK 21, Android SDK 35, Gradle `8.13`) — local MSI installs are blocked by Windows organization policy. *Rationale: AGP 8.10.1 + Kotlin 2.1.21 + Compose BOM 2025.06.00 is stable, well-tested with Detekt 1.23.8 and Ktlint Gradle 12.2.0, and produces signed APKs cleanly in CI.*
 - **Local Database:** Room (`androidx.room` `2.8.5` with KSP). *Rationale: `androidx.room` 2.8.5 is mature, widely supported across Android tooling/lint/detekt, and avoids Room 3's KMP-first API churn.*
 - **Networking & Crypto:**
   - Local LAN: `java.net.Socket` + `javax.crypto.Cipher` (`AES/ECB/PKCS5Padding`) + IEEE CRC32 for Tuya v3.3 TCP `6668`.
@@ -69,4 +70,4 @@ app/src/main/java/com/vierro/app/
 
 ## 6. Architecture Change Log
 - `2026-12-04`: Initial architecture baseline for Vierro (`android-sideload` profile).
-- `2026-12-04`: Pinned JDK 21, Gradle `8.13`, AGP `8.13.0`, Kotlin `2.1.21`, KSP `2.1.21-2.0.1`, Detekt `1.23.8`, Ktlint Gradle `12.2.0`, `compileSdk = 35`, `targetSdk = 35`, `minSdk = 29` for `P5Gate` compatibility.
+- `2026-12-04`: Pinned JDK 21, Gradle `8.13`, AGP `8.10.1`, Kotlin `2.1.21`, Compose BOM `2025.06.00`, KSP `2.1.21-2.0.1`, Room `2.8.5`, Detekt `1.23.8`, Ktlint Gradle `12.2.0`, `compileSdk = 35`, `targetSdk = 35`, `minSdk = 29`, built via GitHub Actions CI.

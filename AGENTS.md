@@ -5,7 +5,7 @@
 ## Platform Profile
 - **Profile:** `android-sideload`
 - **UI Prototype:** Compose `@Preview` screens + Material 3 tokens, verified across Compact, Medium, and Expanded window size classes on emulator or device.
-- **P5Gate:** `test -f gradle.lockfile && ./gradlew ktlintCheck detekt lint testDebugUnitTest && gitleaks dir . --redact && osv-scanner . && semgrep --metrics=off --config p/kotlin --config p/secrets`
+- **P5Gate:** `test -f app/gradle.lockfile && ./gradlew ktlintCheck detekt lint testDebugUnitTest && gitleaks dir . --redact && osv-scanner . && semgrep --metrics=off --config p/kotlin --config p/secrets`
 - **Conditional UI E2E:** `./gradlew connectedDebugAndroidTest` (Compose UI tests on emulator/device when UI changes; skipped = passed when UI did not change).
 - **Pre-Merge Staging:** Install and smoke-test `stagingRelease` (R8/ProGuard minified, signed with local release keystore) on emulator/device before merging to `main`.
 - **Extra High-Risk Triggers:** `keystore, AndroidManifest, exported, proguard, network_security_config`
