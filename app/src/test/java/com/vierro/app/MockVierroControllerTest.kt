@@ -1,0 +1,121 @@
+package com.vierro.app
+
+import com.vierro.app.ui.mock.AssignmentSource
+import com.vierro.app.ui.mock.ExportFormat
+import com.vierro.app.ui.mock.PendingConfirmation
+import com.vierro.app.ui.mock.TransportMode
+import com.vierro.app.ui.mock.VierroMockController
+import com.vierro.app.ui.mock.decodeFaultBitmask
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class MockVierroControllerTest {
+    @Test
+    fun catalogContainsAll30UniqueHardwareDps() {
+        val controller = VierroMockController()
+        val ids = controller.state.dps.map { it.id }
+        assertEquals(30, ids.size)
+        assertEquals(30, ids.toSet().size)
+    }
+
+    @Test
+    fun decodeFaultBitmaskMapsAllThreeHardwareBits() {
+        val healthy = decodeFaultBitmask(0)
+        assertTrue(healthy.isHealthy)
+
+        val motorOnly = decodeFaultBitmask(1)
+        assertTrue(motorOnly.motorFault)
+        assertFalse(motorOnly.programFault)
+        assertFalse(motorOnly.gSensorFault)
+
+        val allFaults = decodeFaultBitmask(7)
+        assertTrue(allFaults.motorFault)
+        assertTrue(allFaults.programFault)
+        assertTrue(allFaults.gSensorFault)
+        assertFalse(allFaults.isHealthy)
+    }
+
+    @Test
+    fun emptyLitterAndCalibrationRequireConfirmationBeforeMutation() {
+        val controller = VierroMockController()
+
+        controller.toggleBooleanDp(102)
+        assertFalse(controller.state.dpBool(102))
+        assertEquals(PendingConfirmation.EmptyLitter, controller.state.pendingConfirmation)
+
+        controller.confirmPendingAction()
+        assertTrue(controller.state.dpBool(102))
+        assertNull(controller.state.pendingConfirmation)
+
+        controller.toggleBooleanDp(115)
+        assertFalse(controller.state.dpBool(115))
+        assertEquals(PendingConfirmation.WeightCalibration, controller.state.pendingConfirmation)
+
+        controller.dismissPendingAction()
+        assertFalse(controller.state.dpBool(115))
+        assertNull(controller.state.pendingConfirmation)
+    }
+
+    @Test
+    fun cleanCycleDisarmsAndRearmsInductionCleanAndAutoDeodorizes() {
+        val controller = VierroMockController()
+
+        controller.startCleanCycle()
+        assertTrue(controller.state.dpBool(101))
+        assertFalse(controller.state.dpBool(105))
+
+        controller.finishCleanCycle()
+        assertFalse(controller.state.dpBool(101))
+        assertTrue(controller.state.dpBool(120))
+        assertTrue(controller.state.dpBool(105))
+    }
+
+    @Test
+    fun simulatedOverlappingVisitIsAmbiguousUntilManuallyReassigned() {
+        val controller = VierroMockController()
+        val beforeCount = controller.state.visits.size
+
+        controller.simulateCatVisit(weightGrams = 4420, durationSec = 18)
+        assertEquals(beforeCount + 1, controller.state.visits.size)
+
+        val newest = controller.state.visits.first()
+        assertEquals(AssignmentSource.AMBIGUOUS, newest.assignmentSource)
+        assertNull(newest.catId)
+
+        controller.reassignVisit(newest.id, "cat_mochi")
+        val updated = controller.state.visits.first { it.id == newest.id }
+        assertEquals("cat_mochi", updated.catId)
+        assertEquals(AssignmentSource.MANUAL, updated.assignmentSource)
+    }
+
+    @Test
+    fun rawDpWriteClampsBoundsAndRequiresConfirmation() {
+        val controller = VierroMockController()
+
+        controller.updateIntDp(117, 99)
+        assertEquals(30, controller.state.dpInt(117))
+
+        controller.requestRawDpWrite(128, "222222")
+        assertTrue(controller.state.pendingConfirmation is PendingConfirmation.RawDpWrite)
+        assertEquals("111111", controller.state.dp(128).value)
+
+        controller.confirmPendingAction()
+        assertEquals("222222", controller.state.dp(128).value)
+    }
+
+    @Test
+    fun transportCycleAndExportPreviewProduceValidOutput() {
+        val controller = VierroMockController()
+        assertEquals(TransportMode.LOCAL, controller.state.transportMode)
+        controller.cycleTransportMode()
+        assertEquals(TransportMode.CLOUD, controller.state.transportMode)
+
+        val csv = controller.buildExportPreview(ExportFormat.CSV)
+        assertTrue(csv.startsWith("id,cat,assignment,weight_g"))
+        val json = controller.buildExportPreview(ExportFormat.JSON)
+        assertTrue(json.startsWith("[") && json.endsWith("]"))
+    }
+}

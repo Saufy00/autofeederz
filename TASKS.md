@@ -8,9 +8,9 @@ Break work into atomic, independently testable milestones. Work on one branch pe
   - Scope: Initialize Git + pre-commit hooks, scaffold Gradle Kotlin DSL project with `android-sideload` hardening (`allowBackup=false`, `usesCleartextTraffic=false`, `exported=false`), `dependencyLocking`, `ktlint`, `detekt`, and GitHub Actions CI (`android-ci.yml`, `bootstrap-locks.yml`).
   - Status: `android-ci #6` green with Gradle 8.13 wrapper & `app/gradle.lockfile` (Logback `1.5.38`) committed; pre-merge review hardening applied (explicit `stagingRelease` signing fallback flag, `app/gradle.lockfile` PR gate, `./gradlew` wrapper usage, pinned `semgrep==1.188.0`). Pending final CI check & PR merge to `main`.
 
-- [ ] **M2: Code-First Mock UI Prototype (Human Gate #2)** — Branch: `feat/ui-prototype`
+- [~] **M2: Code-First Mock UI Prototype (Human Gate #2)** — Branch: `feat/ui-prototype`
   - Scope: Material 3 Compose screens with mock data: Dashboard (Adeliyo card + Auto Feeder "Pending REA" card), Controls & Unlocked Calibration/Sensitivity, Multi-Cat Health Trends & Visit Log, Raw DP Lab, Settings. `@Preview` across Compact/Medium/Expanded.
-  - Verify: Visual inspection on device/emulator + Compose UI tests (`createComposeRule`); **Human Gate #2 sign-off**.
+  - Status: Implemented on `feat/ui-prototype`; pending CI APK build & **Human Gate #2 sign-off**.
 
 - [ ] **M3: Tuya v3.3 Local Protocol & Hybrid Transport (TDD)** — Branch: `feat/tuya-transport`
   - Scope: `TuyaV33FrameCodec`, `TuyaLocalClient` (TCP `6668` query/heartbeat/push/control), `TuyaCloudClient` (HMAC-SHA256 HTTPS), `HybridTuyaTransport`, `KeystoreCredentialStore`, `PetDeviceAdapter`, and `android:dataExtractionRules` for Android 12+ D2D transfer hardening.
