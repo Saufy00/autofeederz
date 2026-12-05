@@ -77,6 +77,13 @@ detekt {
     config.setFrom(files("$rootDir/config/detekt/detekt.yml"))
 }
 
+configurations.configureEach {
+    resolutionStrategy.force(
+        "ch.qos.logback:logback-classic:1.5.38",
+        "ch.qos.logback:logback-core:1.5.38",
+    )
+}
+
 dependencies {
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)
