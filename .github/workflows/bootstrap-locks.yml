@@ -39,7 +39,7 @@ jobs:
         shell: bash
         run: |
           gradle wrapper --gradle-version 8.13 --distribution-type bin
-          ./gradlew ktlintCheck detekt lint testDebugUnitTest assembleDebug assembleStagingRelease dependencies --write-locks
+          ./gradlew ktlintCheck detekt lint testDebugUnitTest assembleDebug assembleStagingRelease :app:dependencies -PallowDebugStagingSigning=true --write-locks
 
       - name: Upload wrapper and lockfiles
         uses: actions/upload-artifact@v4

@@ -45,32 +45,34 @@ jobs:
       - name: Check Gradle lockfile
         id: lockfile
         shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
         run: |
-          if [ -f gradle.lockfile ] || [ -f app/gradle.lockfile ]; then
+          if [ -f app/gradle.lockfile ]; then
             echo "present=true" >> "$GITHUB_OUTPUT"
-            echo "Gradle lockfile present."
-          elif [ "${{ github.event_name }}" = "pull_request" ] && [ "${{ github.base_ref }}" = "main" ]; then
-            echo "::error::gradle.lockfile is required before merging to main. Download gradle-wrapper-and-locks from the branch CI run and commit it."
+            echo "app/gradle.lockfile present."
+          elif [ "$EVENT_NAME" = "pull_request" ]; then
+            echo "::error::app/gradle.lockfile is required on pull requests. Commit it from the branch CI artifact first."
             exit 1
           else
             echo "present=false" >> "$GITHUB_OUTPUT"
-            echo "::warning::gradle.lockfile not yet committed; this run will generate and upload the gradle-wrapper-and-locks artifact."
+            echo "::warning::app/gradle.lockfile not yet committed; this run will generate and upload the gradle-wrapper-and-locks artifact."
           fi
 
       - name: Run ktlint, detekt, Android lint, and unit tests
         if: steps.lockfile.outputs.present == 'true'
-        run: gradle ktlintCheck detekt lint testDebugUnitTest
+        run: ./gradlew ktlintCheck detekt lint testDebugUnitTest
 
       - name: Build Debug and StagingRelease APKs
         if: steps.lockfile.outputs.present == 'true'
-        run: gradle assembleDebug assembleStagingRelease
+        run: ./gradlew assembleDebug assembleStagingRelease -PallowDebugStagingSigning=true
 
       - name: Bootstrap checks, APK builds, wrapper, and complete lockfiles
         if: steps.lockfile.outputs.present != 'true'
         shell: bash
         run: |
           gradle wrapper --gradle-version 8.13 --distribution-type bin
-          ./gradlew ktlintCheck detekt lint testDebugUnitTest assembleDebug assembleStagingRelease dependencies --write-locks
+          ./gradlew ktlintCheck detekt lint testDebugUnitTest assembleDebug assembleStagingRelease :app:dependencies -PallowDebugStagingSigning=true --write-locks
 
       - name: Upload Gradle wrapper and lockfiles (bootstrap)
         if: steps.lockfile.outputs.present != 'true'
@@ -112,7 +114,7 @@ jobs:
 
       - name: Run Semgrep (Kotlin + Secrets)
         run: |
-          pip install semgrep
+          pip install semgrep==1.188.0
           semgrep scan --metrics=off --config p/kotlin --config p/secrets --error
 
       - name: Run OSV-Scanner

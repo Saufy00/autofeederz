@@ -20,13 +20,21 @@ android {
     }
 
     val keystorePath = System.getenv("KEYSTORE_FILE").orEmpty()
+    val allowDebugStagingSigning =
+        providers.gradleProperty("allowDebugStagingSigning").orNull?.toBoolean() == true
     signingConfigs {
         if (keystorePath.isNotBlank()) {
+            val storePwd = System.getenv("KEYSTORE_PASSWORD").orEmpty()
+            val alias = System.getenv("KEY_ALIAS").orEmpty()
+            val keyPwd = System.getenv("KEY_PASSWORD").orEmpty()
+            require(storePwd.isNotBlank() && alias.isNotBlank() && keyPwd.isNotBlank()) {
+                "KEYSTORE_FILE requires KEYSTORE_PASSWORD, KEY_ALIAS, and KEY_PASSWORD."
+            }
             create("staging") {
-                storeFile = file(keystorePath)
-                storePassword = System.getenv("KEYSTORE_PASSWORD").orEmpty()
-                keyAlias = System.getenv("KEY_ALIAS").orEmpty()
-                keyPassword = System.getenv("KEY_PASSWORD").orEmpty()
+                storeFile = rootProject.file(keystorePath)
+                storePassword = storePwd
+                keyAlias = alias
+                keyPassword = keyPwd
             }
         }
     }
@@ -46,9 +54,13 @@ android {
         create("stagingRelease") {
             initWith(getByName("release"))
             matchingFallbacks += listOf("release")
+            val stagingSigning = signingConfigs.findByName("staging")
             signingConfig =
-                signingConfigs.findByName("staging")
-                    ?: signingConfigs.getByName("debug")
+                when {
+                    stagingSigning != null -> stagingSigning
+                    allowDebugStagingSigning -> signingConfigs.getByName("debug")
+                    else -> null
+                }
         }
     }
 
