@@ -24,12 +24,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 
-data class FeatureHelp(
-    val title: String,
-    val whatItDoes: String,
-    val howToUse: String,
-)
-
 @Composable
 fun FeatureInfoButton(
     help: FeatureHelp,

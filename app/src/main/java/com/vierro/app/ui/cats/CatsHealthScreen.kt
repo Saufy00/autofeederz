@@ -141,51 +141,58 @@ fun CatsHealthScreen(
     CatsHealthDialogs(
         controller = controller,
         cats = state.cats,
-        reassignTarget = reassignTarget,
-        showAddCatDialog = showAddCatDialog,
-        exportPreview = exportPreview,
-        onClearReassign = { reassignTarget = null },
-        onCloseAddCat = { showAddCatDialog = false },
-        onCloseExport = { exportPreview = null },
+        bundle =
+            CatsDialogBundle(
+                reassignTarget = reassignTarget,
+                showAddCatDialog = showAddCatDialog,
+                exportPreview = exportPreview,
+                onClearReassign = { reassignTarget = null },
+                onCloseAddCat = { showAddCatDialog = false },
+                onCloseExport = { exportPreview = null },
+            ),
     )
 }
+
+private data class CatsDialogBundle(
+    val reassignTarget: LitterVisit?,
+    val showAddCatDialog: Boolean,
+    val exportPreview: Pair<ExportFormat, String>?,
+    val onClearReassign: () -> Unit,
+    val onCloseAddCat: () -> Unit,
+    val onCloseExport: () -> Unit,
+)
 
 @Composable
 private fun CatsHealthDialogs(
     controller: VierroMockController,
     cats: List<CatProfile>,
-    reassignTarget: LitterVisit?,
-    showAddCatDialog: Boolean,
-    exportPreview: Pair<ExportFormat, String>?,
-    onClearReassign: () -> Unit,
-    onCloseAddCat: () -> Unit,
-    onCloseExport: () -> Unit,
+    bundle: CatsDialogBundle,
 ) {
-    reassignTarget?.let { target ->
+    bundle.reassignTarget?.let { target ->
         ReassignVisitDialog(
             visit = target,
             cats = cats,
-            onDismiss = onClearReassign,
+            onDismiss = bundle.onClearReassign,
             onAssign = { catId ->
                 controller.reassignVisit(target.id, catId)
-                onClearReassign()
+                bundle.onClearReassign()
             },
         )
     }
-    if (showAddCatDialog) {
+    if (bundle.showAddCatDialog) {
         AddCatDialog(
-            onDismiss = onCloseAddCat,
+            onDismiss = bundle.onCloseAddCat,
             onAdd = { name, minG, maxG ->
                 controller.addCat(name, minG, maxG)
-                onCloseAddCat()
+                bundle.onCloseAddCat()
             },
         )
     }
-    exportPreview?.let { (format, payload) ->
+    bundle.exportPreview?.let { (format, payload) ->
         ExportPreviewDialog(
             format = format,
             payload = payload,
-            onDismiss = onCloseExport,
+            onDismiss = bundle.onCloseExport,
         )
     }
 }

@@ -36,6 +36,12 @@ import com.vierro.app.ui.mock.formatWeightKg
 import com.vierro.app.ui.theme.tabularTextStyle
 import java.util.Locale
 
+private const val BAR_WIDTH_RATIO = 0.52f
+private const val MIN_WEIGHT_SPAN_G = 100
+private const val BUCKET_LABEL_WEIGHT = 0.32f
+private const val BUCKET_BAR_WEIGHT = 0.54f
+private const val BUCKET_COUNT_WEIGHT = 0.14f
+
 private val AnalysisHelp =
     FeatureHelp(
         title = "Health & Activity Analysis",
@@ -164,7 +170,7 @@ private fun DailyVisitsBarChart(points: List<DayCountPoint>) {
         ) {
             val count = points.size.coerceAtLeast(1)
             val slotWidth = size.width / count
-            val barWidth = (slotWidth * 0.52f).coerceAtMost(28.dp.toPx())
+            val barWidth = (slotWidth * BAR_WIDTH_RATIO).coerceAtMost(28.dp.toPx())
             val radius = CornerRadius(6.dp.toPx(), 6.dp.toPx())
             points.forEachIndexed { idx, pt ->
                 val x = idx * slotWidth + (slotWidth - barWidth) / 2f
@@ -213,7 +219,7 @@ private fun WeightTrendChart(points: List<WeightPoint>) {
     val gridColor = MaterialTheme.colorScheme.outlineVariant
     val minG = points.minOf { it.weightGrams }
     val maxG = points.maxOf { it.weightGrams }
-    val span = (maxG - minG).coerceAtLeast(100)
+    val span = (maxG - minG).coerceAtLeast(MIN_WEIGHT_SPAN_G)
 
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(
@@ -281,16 +287,16 @@ private fun TimeOfDayRhythmSection(buckets: List<TimeBucketStat>) {
                 Text(
                     text = bucket.label,
                     style = MaterialTheme.typography.labelMedium,
-                    modifier = Modifier.weight(0.32f),
+                    modifier = Modifier.weight(BUCKET_LABEL_WEIGHT),
                 )
                 LinearProgressIndicator(
                     progress = { bucket.share },
-                    modifier = Modifier.weight(0.54f).height(6.dp),
+                    modifier = Modifier.weight(BUCKET_BAR_WEIGHT).height(6.dp),
                 )
                 Text(
                     text = "${bucket.count}",
                     style = tabularTextStyle(MaterialTheme.typography.labelMedium),
-                    modifier = Modifier.weight(0.14f),
+                    modifier = Modifier.weight(BUCKET_COUNT_WEIGHT),
                 )
             }
         }

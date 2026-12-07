@@ -26,6 +26,7 @@ import androidx.compose.ui.unit.dp
 import com.vierro.app.ui.components.FeatureHelp
 import com.vierro.app.ui.components.FeatureInfoButton
 import com.vierro.app.ui.components.SectionHeaderWithInfo
+import com.vierro.app.ui.mock.AdeliyoDp
 import com.vierro.app.ui.mock.VierroMockController
 import com.vierro.app.ui.mock.VierroMockUiState
 import com.vierro.app.ui.theme.tabularTextStyle
@@ -131,36 +132,40 @@ private fun StandardControlsSection(
         Column(modifier = Modifier.padding(16.dp)) {
             SectionHeaderWithInfo(title = "Daily Controls", help = DailyControlsHelp)
             Spacer(modifier = Modifier.height(6.dp))
-            ControlSwitchRow("Clean Cycle", state.dpBool(101)) {
-                controller.toggleBooleanDp(101)
+            ControlSwitchRow("Clean Cycle", state.dpBool(AdeliyoDp.CLEAN)) {
+                controller.toggleBooleanDp(AdeliyoDp.CLEAN)
             }
-            ControlSwitchRow("Air Freshener", state.dpBool(120)) {
-                controller.toggleBooleanDp(120)
+            ControlSwitchRow("Air Freshener", state.dpBool(AdeliyoDp.ODOURLESS)) {
+                controller.toggleBooleanDp(AdeliyoDp.ODOURLESS)
             }
-            ControlSwitchRow("Auto-Clean After Visit", state.dpBool(105)) {
-                controller.toggleBooleanDp(105)
+            ControlSwitchRow("Auto-Clean After Visit", state.dpBool(AdeliyoDp.INDUCTION_CLEAN)) {
+                controller.toggleBooleanDp(AdeliyoDp.INDUCTION_CLEAN)
             }
-            ControlSwitchRow("Auto-Freshen After Clean", state.dpBool(126)) {
-                controller.toggleBooleanDp(126)
+            ControlSwitchRow("Auto-Freshen After Clean", state.dpBool(AdeliyoDp.AUTO_DEODORIZER)) {
+                controller.toggleBooleanDp(AdeliyoDp.AUTO_DEODORIZER)
             }
-            ControlSwitchRow("Child Lock", state.dpBool(114), ChildLockHelp) {
-                controller.toggleBooleanDp(114)
+            ControlSwitchRow("Child Lock", state.dpBool(AdeliyoDp.CHILD_LOCK), ChildLockHelp) {
+                controller.toggleBooleanDp(AdeliyoDp.CHILD_LOCK)
             }
-            ControlSwitchRow("Quiet Hours (Do Not Disturb)", state.dpBool(122), QuietHoursHelp) {
-                controller.toggleBooleanDp(122)
+            ControlSwitchRow(
+                "Quiet Hours (Do Not Disturb)",
+                state.dpBool(AdeliyoDp.NOT_DISTURB_SWITCH),
+                QuietHoursHelp,
+            ) {
+                controller.toggleBooleanDp(AdeliyoDp.NOT_DISTURB_SWITCH)
             }
             HorizontalDivider(
                 modifier = Modifier.padding(vertical = 8.dp),
                 color = MaterialTheme.colorScheme.outlineVariant,
             )
-            ControlSwitchRow("Cleaning Alerts", state.dpBool(111)) {
-                controller.toggleBooleanDp(111)
+            ControlSwitchRow("Cleaning Alerts", state.dpBool(AdeliyoDp.CLEAN_NOTICE)) {
+                controller.toggleBooleanDp(AdeliyoDp.CLEAN_NOTICE)
             }
-            ControlSwitchRow("Visit Alerts", state.dpBool(112)) {
-                controller.toggleBooleanDp(112)
+            ControlSwitchRow("Visit Alerts", state.dpBool(AdeliyoDp.TOILET_NOTICE)) {
+                controller.toggleBooleanDp(AdeliyoDp.TOILET_NOTICE)
             }
-            ControlSwitchRow("Connection Alerts", state.dpBool(113)) {
-                controller.toggleBooleanDp(113)
+            ControlSwitchRow("Connection Alerts", state.dpBool(AdeliyoDp.NET_NOTICE)) {
+                controller.toggleBooleanDp(AdeliyoDp.NET_NOTICE)
             }
         }
     }
@@ -182,18 +187,18 @@ private fun TimingSlidersSection(
             Spacer(modifier = Modifier.height(8.dp))
             IntSliderRow(
                 label = "Wait before auto-clean",
-                value = state.dpInt(117),
+                value = state.dpInt(AdeliyoDp.INDUCTION_DELAY),
                 unit = "min",
-                range = 1f..30f,
-                onChange = { controller.updateIntDp(117, it) },
+                range = AdeliyoDp.DELAY_MIN.toFloat()..AdeliyoDp.DELAY_MAX.toFloat(),
+                onChange = { controller.updateIntDp(AdeliyoDp.INDUCTION_DELAY, it) },
             )
             Spacer(modifier = Modifier.height(8.dp))
             IntSliderRow(
                 label = "Cooldown between cleans",
-                value = state.dpInt(118),
+                value = state.dpInt(AdeliyoDp.INDUCTION_INTERVAL),
                 unit = "min",
-                range = 5f..60f,
-                onChange = { controller.updateIntDp(118, it) },
+                range = AdeliyoDp.INTERVAL_MIN.toFloat()..AdeliyoDp.INTERVAL_MAX.toFloat(),
+                onChange = { controller.updateIntDp(AdeliyoDp.INDUCTION_INTERVAL, it) },
             )
         }
     }
@@ -215,34 +220,34 @@ private fun UnlockedCalibrationSection(
             Spacer(modifier = Modifier.height(8.dp))
             IntSliderRow(
                 label = "Weight sensor sensitivity",
-                value = state.dpInt(127),
+                value = state.dpInt(AdeliyoDp.DETECTION_SENSITIVITY),
                 unit = "",
-                range = 100f..2000f,
-                onChange = { controller.updateIntDp(127, it) },
+                range = AdeliyoDp.SENSITIVITY_MIN.toFloat()..AdeliyoDp.SENSITIVITY_MAX.toFloat(),
+                onChange = { controller.updateIntDp(AdeliyoDp.DETECTION_SENSITIVITY, it) },
             )
             IntSliderRow(
                 label = "Waste bin level calibration",
-                value = state.dpInt(124),
+                value = state.dpInt(AdeliyoDp.CAPACITY_CALIBRATION),
                 unit = "",
-                range = 0f..10f,
-                onChange = { controller.updateIntDp(124, it) },
+                range = AdeliyoDp.CAL_MIN.toFloat()..AdeliyoDp.CAL_MAX.toFloat(),
+                onChange = { controller.updateIntDp(AdeliyoDp.CAPACITY_CALIBRATION, it) },
             )
             IntSliderRow(
                 label = "Litter depth calibration",
-                value = state.dpInt(125),
+                value = state.dpInt(AdeliyoDp.SAND_SURFACE_CALIBRATION),
                 unit = "",
-                range = 0f..10f,
-                onChange = { controller.updateIntDp(125, it) },
+                range = AdeliyoDp.CAL_MIN.toFloat()..AdeliyoDp.CAL_MAX.toFloat(),
+                onChange = { controller.updateIntDp(AdeliyoDp.SAND_SURFACE_CALIBRATION, it) },
             )
             ControlSwitchRow(
                 label = "Show weight in kilograms (kg)",
-                checked = state.dpBool(116),
-                onToggle = { controller.toggleBooleanDp(116) },
+                checked = state.dpBool(AdeliyoDp.UNIT),
+                onToggle = { controller.toggleBooleanDp(AdeliyoDp.UNIT) },
             )
             Spacer(modifier = Modifier.height(12.dp))
             UnlockedActionButtonsRow(
-                onCalibrate = { controller.toggleBooleanDp(115) },
-                onEmptyLitter = { controller.toggleBooleanDp(102) },
+                onCalibrate = { controller.toggleBooleanDp(AdeliyoDp.CALIBRATION) },
+                onEmptyLitter = { controller.toggleBooleanDp(AdeliyoDp.EMPTY) },
             )
         }
     }

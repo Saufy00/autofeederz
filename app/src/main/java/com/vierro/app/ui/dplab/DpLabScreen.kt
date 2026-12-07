@@ -41,6 +41,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.vierro.app.ui.components.FeatureHelp
 import com.vierro.app.ui.components.SectionHeaderWithInfo
+import com.vierro.app.ui.mock.AdeliyoDp
 import com.vierro.app.ui.mock.DpActivityEvent
 import com.vierro.app.ui.mock.DpEntry
 import com.vierro.app.ui.mock.DpEvidence
@@ -52,6 +53,8 @@ import com.vierro.app.ui.mock.decodeFaultBitmask
 import com.vierro.app.ui.theme.LocalVierroStatusColors
 import com.vierro.app.ui.theme.monoTabularTextStyle
 import com.vierro.app.ui.theme.tabularTextStyle
+
+private const val MAX_VISIBLE_TRAFFIC = 5
 
 private enum class DpFilterMode(val label: String) {
     ALL("All"),
@@ -278,7 +281,7 @@ private fun ActivityLogCard(
                 }
             }
             if (expanded) {
-                events.take(5).forEachIndexed { idx, ev ->
+                events.take(MAX_VISIBLE_TRAFFIC).forEachIndexed { idx, ev ->
                     if (idx > 0) {
                         HorizontalDivider(
                             modifier = Modifier.padding(vertical = 4.dp),
@@ -384,7 +387,7 @@ private fun DpDecodedExtraLine(dp: DpEntry) {
             style = monoTabularTextStyle(MaterialTheme.typography.labelMedium),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-    } else if (dp.id == 22) {
+    } else if (dp.id == AdeliyoDp.FAULT) {
         val flags = decodeFaultBitmask(dp.value.toIntOrNull() ?: 0)
         val summary =
             if (flags.isHealthy) {

@@ -32,6 +32,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.vierro.app.ui.components.FeatureHelp
 import com.vierro.app.ui.components.FeatureInfoButton
+import com.vierro.app.ui.mock.AdeliyoDp
 import com.vierro.app.ui.mock.AssignmentSource
 import com.vierro.app.ui.mock.CatProfile
 import com.vierro.app.ui.mock.FeederStub
@@ -42,6 +43,9 @@ import com.vierro.app.ui.mock.formatHundredthsLbs
 import com.vierro.app.ui.mock.formatWeightKg
 import com.vierro.app.ui.theme.LocalVierroStatusColors
 import com.vierro.app.ui.theme.tabularTextStyle
+
+private const val SAMPLE_VISIT_WEIGHT_G = 4420
+private const val SAMPLE_VISIT_DURATION_S = 21
 
 private val AdeliyoCardHelp =
     FeatureHelp(
@@ -90,9 +94,11 @@ fun DashboardScreen(
         item {
             AdeliyoPrimaryCard(
                 state = state,
-                onCleanClick = { controller.toggleBooleanDp(101) },
-                onDeodorizeClick = { controller.toggleBooleanDp(120) },
-                onSimulateVisit = { controller.simulateCatVisit(4420, 21) },
+                onCleanClick = { controller.toggleBooleanDp(AdeliyoDp.CLEAN) },
+                onDeodorizeClick = { controller.toggleBooleanDp(AdeliyoDp.ODOURLESS) },
+                onSimulateVisit = {
+                    controller.simulateCatVisit(SAMPLE_VISIT_WEIGHT_G, SAMPLE_VISIT_DURATION_S)
+                },
             )
         }
         item {
@@ -115,9 +121,10 @@ private fun AdeliyoPrimaryCard(
     onDeodorizeClick: () -> Unit,
     onSimulateVisit: () -> Unit,
 ) {
-    val isCleaning = state.dpBool(101)
-    val isDeodorizing = state.dpBool(120)
-    val isBinFull = state.dpBool(103) || state.dpBool(119)
+    val isCleaning = state.dpBool(AdeliyoDp.CLEAN)
+    val isDeodorizing = state.dpBool(AdeliyoDp.ODOURLESS)
+    val isBinFull =
+        state.dpBool(AdeliyoDp.TRASH_STATUS) || state.dpBool(AdeliyoDp.STORE_FULL_NOTIFY)
     val faults = state.faultFlags
     val statusText =
         when {
@@ -240,10 +247,10 @@ private fun HealthStatusChip(
 
 @Composable
 private fun TelemetryMetricRow(state: VierroMockUiState) {
-    val weightKg = formatWeightKg(state.dpInt(6))
-    val weightLb = formatHundredthsLbs(state.dpInt(129))
-    val visitsToday = state.dpInt(7)
-    val lastDuration = state.dpInt(8)
+    val weightKg = formatWeightKg(state.dpInt(AdeliyoDp.CAT_WEIGHT))
+    val weightLb = formatHundredthsLbs(state.dpInt(AdeliyoDp.WEIGHT_LBS))
+    val visitsToday = state.dpInt(AdeliyoDp.VISITS_TODAY)
+    val lastDuration = state.dpInt(AdeliyoDp.VISIT_DURATION)
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,

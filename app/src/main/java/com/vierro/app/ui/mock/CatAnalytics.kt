@@ -1,7 +1,22 @@
 package com.vierro.app.ui.mock
 
+import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.roundToInt
+
+private const val DAYS_IN_WEEK = 7
+private const val MAX_DAY_OFFSET = 6
+private const val OVERNIGHT_END = 5
+private const val MORNING_START = 6
+private const val MORNING_END = 11
+private const val AFTERNOON_START = 12
+private const val AFTERNOON_END = 17
+private const val EVENING_START = 18
+private const val EVENING_END = 23
+private const val BUSY_DAY_MIN_VISITS = 3
+private const val BUSY_DAY_MULTIPLIER = 1.6f
+private const val STEADY_WEIGHT_G = 100
+private const val NOTICE_WEIGHT_G = 250
 
 data class DayCountPoint(
     val dayLabel: String,
@@ -39,6 +54,15 @@ data class CatAnalyticsSummary(
     val insights: List<AnalysisInsight>,
 )
 
+private data class InsightInput(
+    val scopeLabel: String,
+    val recent: List<LitterVisit>,
+    val avgVisits: Float,
+    val weightDeltaGrams: Int?,
+    val timeBuckets: List<TimeBucketStat>,
+    val selectedCatId: String?,
+)
+
 fun computeCatAnalytics(
     visits: List<LitterVisit>,
     cats: List<CatProfile>,
@@ -48,9 +72,9 @@ fun computeCatAnalytics(
         selectedCatId?.let { id -> cats.firstOrNull { it.id == id }?.name } ?: "All Cats"
     val scoped =
         if (selectedCatId == null) visits else visits.filter { it.catId == selectedCatId }
-    val recent = scoped.filter { it.daysAgo in 0..6 }
+    val recent = scoped.filter { it.daysAgo in 0..MAX_DAY_OFFSET }
     val total = recent.size
-    val avgVisits = total / 7f
+    val avgVisits = total.toFloat() / DAYS_IN_WEEK
     val avgWeight = if (recent.isEmpty()) 0 else recent.sumOf { it.weightGrams } / total
     val avgDuration = if (recent.isEmpty()) 0 else recent.sumOf { it.durationSec } / total
     val lastLabel = recent.firstOrNull()?.timestampLabel ?: "No visits yet"
@@ -66,12 +90,14 @@ fun computeCatAnalytics(
     val timeBuckets = buildTimeBuckets(recent)
     val insights =
         buildInsights(
-            scopeLabel = scopeLabel,
-            recent = recent,
-            avgVisits = avgVisits,
-            weightDeltaGrams = delta,
-            timeBuckets = timeBuckets,
-            selectedCatId = selectedCatId,
+            InsightInput(
+                scopeLabel = scopeLabel,
+                recent = recent,
+                avgVisits = avgVisits,
+                weightDeltaGrams = delta,
+                timeBuckets = timeBuckets,
+                selectedCatId = selectedCatId,
+            ),
         )
     return CatAnalyticsSummary(
         scopeLabel = scopeLabel,
@@ -89,7 +115,7 @@ fun computeCatAnalytics(
 }
 
 private fun buildDailyCounts(recent: List<LitterVisit>): List<DayCountPoint> =
-    (6 downTo 0).map { offset ->
+    (MAX_DAY_OFFSET downTo 0).map { offset ->
         val label = if (offset == 0) "Today" else "${offset}d"
         DayCountPoint(
             dayLabel = label,
@@ -109,10 +135,10 @@ private fun buildTimeBuckets(recent: List<LitterVisit>): List<TimeBucketStat> {
     val total = recent.size.coerceAtLeast(1)
     val ranges =
         listOf(
-            "Morning" to (6..11),
-            "Afternoon" to (12..17),
-            "Evening" to (18..23),
-            "Overnight" to (0..5),
+            "Morning" to (MORNING_START..MORNING_END),
+            "Afternoon" to (AFTERNOON_START..AFTERNOON_END),
+            "Evening" to (EVENING_START..EVENING_END),
+            "Overnight" to (0..OVERNIGHT_END),
         )
     return ranges.map { (label, hours) ->
         val count = recent.count { it.hourOfDay in hours }
@@ -124,58 +150,53 @@ private fun buildTimeBuckets(recent: List<LitterVisit>): List<TimeBucketStat> {
     }
 }
 
-private fun buildInsights(
-    scopeLabel: String,
-    recent: List<LitterVisit>,
-    avgVisits: Float,
-    weightDeltaGrams: Int?,
-    timeBuckets: List<TimeBucketStat>,
-    selectedCatId: String?,
-): List<AnalysisInsight> {
-    if (recent.isEmpty()) {
+private fun buildInsights(input: InsightInput): List<AnalysisInsight> {
+    if (input.recent.isEmpty()) {
         return listOf(
             AnalysisInsight(
                 title = "No visits in the last 7 days",
-                detail = "New visits will appear here once $scopeLabel uses the litter box.",
+                detail = "New visits will appear here once ${input.scopeLabel} uses the box.",
                 isNotice = false,
             ),
         )
     }
     val list = mutableListOf<AnalysisInsight>()
-    val todayCount = recent.count { it.daysAgo == 0 }
-    if (todayCount >= 3 && todayCount > (avgVisits * 1.6f).roundToInt().coerceAtLeast(1)) {
+    val todayCount = input.recent.count { it.daysAgo == 0 }
+    val busyThreshold = (input.avgVisits * BUSY_DAY_MULTIPLIER).roundToInt().coerceAtLeast(1)
+    if (todayCount >= BUSY_DAY_MIN_VISITS && todayCount > busyThreshold) {
+        val avgText = String.format(Locale.US, "%.1f", input.avgVisits)
         list.add(
             AnalysisInsight(
                 title = "Busier day than usual",
-                detail = "$scopeLabel has $todayCount visits today vs. " +
-                    "${String.format(java.util.Locale.US, "%.1f", avgVisits)} daily average.",
+                detail = "${input.scopeLabel} has $todayCount visits today vs. " +
+                    "$avgText daily average.",
                 isNotice = true,
             ),
         )
     }
-    if (weightDeltaGrams != null) {
-        val absG = abs(weightDeltaGrams)
-        val sign = if (weightDeltaGrams >= 0) "+" else "-"
+    input.weightDeltaGrams?.let { delta ->
+        val absG = abs(delta)
+        val sign = if (delta >= 0) "+" else "-"
         val detail =
-            if (absG < 100) {
+            if (absG < STEADY_WEIGHT_G) {
                 "Steady within ${absG}g over the last 7 days."
             } else {
                 "Shifted $sign${formatWeightKg(absG)} kg over the last 7 days."
             }
-        list.add(AnalysisInsight("Weight trend", detail, absG >= 250))
+        list.add(AnalysisInsight("Weight trend", detail, absG >= NOTICE_WEIGHT_G))
     }
-    val peak = timeBuckets.maxByOrNull { it.count }
+    val peak = input.timeBuckets.maxByOrNull { it.count }
     if (peak != null && peak.count > 0) {
         list.add(
             AnalysisInsight(
                 title = "Most active window",
-                detail = "${peak.label} (${peak.count} of ${recent.size} visits).",
+                detail = "${peak.label} (${peak.count} of ${input.recent.size} visits).",
                 isNotice = false,
             ),
         )
     }
-    if (selectedCatId == null) {
-        val needsCheck = recent.count { it.assignmentSource == AssignmentSource.AMBIGUOUS }
+    if (input.selectedCatId == null) {
+        val needsCheck = input.recent.count { it.assignmentSource == AssignmentSource.AMBIGUOUS }
         if (needsCheck > 0) {
             list.add(
                 AnalysisInsight(

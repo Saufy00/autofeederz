@@ -7,25 +7,12 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
-
-@Immutable
-data class VierroStatusColors(
-    val localBadge: Color,
-    val onLocalBadge: Color,
-    val cloudBadge: Color,
-    val onCloudBadge: Color,
-    val offlineBadge: Color,
-    val onOfflineBadge: Color,
-    val warningContainer: Color,
-    val onWarningContainer: Color,
-)
 
 private val LightColorScheme =
     lightColorScheme(

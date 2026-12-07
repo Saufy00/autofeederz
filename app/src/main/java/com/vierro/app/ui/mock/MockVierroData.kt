@@ -7,6 +7,17 @@ import java.util.Base64
 import java.util.Locale
 import kotlin.math.roundToInt
 
+private const val MAX_ACTIVITY_LOG = 25
+private const val LBS_PER_GRAM_HUNDREDTHS = 0.22046226
+private const val DEFAULT_SIM_HOUR = 18
+private const val MIN_CAT_WEIGHT_G = 500
+private const val MIN_BAND_SPREAD_G = 100
+private const val GRAMS_PER_KG = 1000.0
+private const val HUNDREDTHS_PER_LB = 100.0
+private const val INITIAL_VISIT_SEQ = 200
+private const val INITIAL_CAT_SEQ = 10
+private const val INITIAL_EVENT_SEQ = 10
+
 enum class TransportMode(val label: String) {
     LOCAL("Home Wi-Fi"),
     CLOUD("Remote Cloud"),
@@ -58,9 +69,9 @@ data class FaultFlags(
 
 fun decodeFaultBitmask(mask: Int): FaultFlags =
     FaultFlags(
-        motorFault = (mask and 1) != 0,
-        programFault = (mask and 2) != 0,
-        gSensorFault = (mask and 4) != 0,
+        motorFault = (mask and AdeliyoDp.FAULT_BIT_MOTOR) != 0,
+        programFault = (mask and AdeliyoDp.FAULT_BIT_PROGRAM) != 0,
+        gSensorFault = (mask and AdeliyoDp.FAULT_BIT_GSENSOR) != 0,
     )
 
 fun decodeBase64ToHex(base64: String): String =
@@ -162,7 +173,7 @@ data class VierroMockUiState(
     fun dpRaw(id: Int): String = dp(id).value
 
     val faultFlags: FaultFlags
-        get() = decodeFaultBitmask(dpInt(22))
+        get() = decodeFaultBitmask(dpInt(AdeliyoDp.FAULT))
 }
 
 private fun seedCats(): List<CatProfile> =
@@ -191,6 +202,9 @@ private fun seedCats(): List<CatProfile> =
     )
 
 private fun seedVisits(): List<LitterVisit> =
+    seedTodayVisits() + seedPastWeekVisits()
+
+private fun seedTodayVisits(): List<LitterVisit> =
     listOf(
         LitterVisit(
             id = "visit_101",
@@ -258,6 +272,10 @@ private fun seedVisits(): List<LitterVisit> =
             daysAgo = 0,
             hourOfDay = 4,
         ),
+    )
+
+private fun seedPastWeekVisits(): List<LitterVisit> =
+    listOf(
         LitterVisit(
             id = "visit_107",
             catId = "cat_luna",
@@ -383,9 +401,30 @@ private fun seedAlerts(): List<HealthAlert> =
 
 private fun seedActivityLog(): List<DpActivityEvent> =
     listOf(
-        DpActivityEvent(1, "PUSH", 6, "cat_weight", "5482", "LOCAL"),
-        DpActivityEvent(2, "PUSH", 8, "excretion_time_day", "28", "LOCAL"),
-        DpActivityEvent(3, "QUERY", 22, "fault", "0", "LOCAL"),
+        DpActivityEvent(
+            id = 1,
+            direction = "PUSH",
+            dpId = AdeliyoDp.CAT_WEIGHT,
+            code = "cat_weight",
+            value = "5482",
+            transport = "LOCAL",
+        ),
+        DpActivityEvent(
+            id = 2,
+            direction = "PUSH",
+            dpId = AdeliyoDp.VISIT_DURATION,
+            code = "excretion_time_day",
+            value = "28",
+            transport = "LOCAL",
+        ),
+        DpActivityEvent(
+            id = 3,
+            direction = "QUERY",
+            dpId = AdeliyoDp.FAULT,
+            code = "fault",
+            value = "0",
+            transport = "LOCAL",
+        ),
     )
 
 fun createInitialMockUiState(): VierroMockUiState =
@@ -422,9 +461,9 @@ class VierroMockController(
         private set
 
     private val baselineValues = seedAdeliyoDpCatalog().associate { it.id to it.value }
-    private var nextVisitSeq = 200
-    private var nextCatSeq = 10
-    private var nextEventSeq = 10
+    private var nextVisitSeq = INITIAL_VISIT_SEQ
+    private var nextCatSeq = INITIAL_CAT_SEQ
+    private var nextEventSeq = INITIAL_EVENT_SEQ
 
     fun cycleTransportMode() {
         val next =
@@ -441,18 +480,18 @@ class VierroMockController(
     }
 
     fun startCleanCycle() {
-        updateDp(101, "true", "WRITE")
-        updateDp(105, "false", "PUSH")
+        updateDp(AdeliyoDp.CLEAN, "true", "WRITE")
+        updateDp(AdeliyoDp.INDUCTION_CLEAN, "false", "PUSH")
         state = state.copy(statusBanner = "Cleaning started · Auto-clean paused until finished.")
     }
 
     fun finishCleanCycle() {
-        updateDp(101, "false", "WRITE")
-        val autoDeo = state.dpBool(126)
+        updateDp(AdeliyoDp.CLEAN, "false", "WRITE")
+        val autoDeo = state.dpBool(AdeliyoDp.AUTO_DEODORIZER)
         if (autoDeo) {
-            updateDp(120, "true", "PUSH")
+            updateDp(AdeliyoDp.ODOURLESS, "true", "PUSH")
         }
-        updateDp(105, "true", "PUSH")
+        updateDp(AdeliyoDp.INDUCTION_CLEAN, "true", "PUSH")
         val msg =
             if (autoDeo) {
                 "Cleaning finished · Air freshener started."
@@ -464,13 +503,13 @@ class VierroMockController(
 
     fun toggleBooleanDp(dpId: Int) {
         when (dpId) {
-            101 -> {
-                if (state.dpBool(101)) finishCleanCycle() else startCleanCycle()
+            AdeliyoDp.CLEAN -> {
+                if (state.dpBool(AdeliyoDp.CLEAN)) finishCleanCycle() else startCleanCycle()
             }
-            102 -> {
+            AdeliyoDp.EMPTY -> {
                 state = state.copy(pendingConfirmation = PendingConfirmation.EmptyLitter)
             }
-            115 -> {
+            AdeliyoDp.CALIBRATION -> {
                 state = state.copy(pendingConfirmation = PendingConfirmation.WeightCalibration)
             }
             else -> {
@@ -487,10 +526,14 @@ class VierroMockController(
     ) {
         val clamped =
             when (dpId) {
-                117 -> value.coerceIn(1, 30)
-                118 -> value.coerceIn(5, 60)
-                124, 125 -> value.coerceIn(0, 10)
-                127 -> value.coerceIn(100, 2000)
+                AdeliyoDp.INDUCTION_DELAY ->
+                    value.coerceIn(AdeliyoDp.DELAY_MIN, AdeliyoDp.DELAY_MAX)
+                AdeliyoDp.INDUCTION_INTERVAL ->
+                    value.coerceIn(AdeliyoDp.INTERVAL_MIN, AdeliyoDp.INTERVAL_MAX)
+                AdeliyoDp.CAPACITY_CALIBRATION, AdeliyoDp.SAND_SURFACE_CALIBRATION ->
+                    value.coerceIn(AdeliyoDp.CAL_MIN, AdeliyoDp.CAL_MAX)
+                AdeliyoDp.DETECTION_SENSITIVITY ->
+                    value.coerceIn(AdeliyoDp.SENSITIVITY_MIN, AdeliyoDp.SENSITIVITY_MAX)
                 else -> value
             }
         updateDp(dpId, clamped.toString(), "WRITE")
@@ -518,7 +561,7 @@ class VierroMockController(
         val pending = state.pendingConfirmation ?: return
         when (pending) {
             PendingConfirmation.EmptyLitter -> {
-                updateDp(102, "true", "WRITE")
+                updateDp(AdeliyoDp.EMPTY, "true", "WRITE")
                 state =
                     state.copy(
                         pendingConfirmation = null,
@@ -526,7 +569,7 @@ class VierroMockController(
                     )
             }
             PendingConfirmation.WeightCalibration -> {
-                updateDp(115, "true", "WRITE")
+                updateDp(AdeliyoDp.CALIBRATION, "true", "WRITE")
                 state =
                     state.copy(
                         pendingConfirmation = null,
@@ -565,7 +608,7 @@ class VierroMockController(
             state.copy(
                 dps = restored,
                 modifiedDpIds = emptySet(),
-                dpActivityLog = (listOf(event) + state.dpActivityLog).take(25),
+                dpActivityLog = (listOf(event) + state.dpActivityLog).take(MAX_ACTIVITY_LOG),
                 statusBanner = "All 30 DPs reset to baseline snapshot.",
             )
     }
@@ -584,7 +627,7 @@ class VierroMockController(
         weightGrams: Int,
         durationSec: Int,
     ) {
-        val lbsHundredths = (weightGrams * 0.22046226).roundToInt()
+        val lbsHundredths = (weightGrams * LBS_PER_GRAM_HUNDREDTHS).roundToInt()
         val matchingCats =
             state.cats.filter { weightGrams in it.minWeightGrams..it.maxWeightGrams }
         val (catId, source) =
@@ -603,13 +646,21 @@ class VierroMockController(
                 timestampLabel = "Just now",
                 sourceLabel = "Home Wi-Fi",
                 daysAgo = 0,
-                hourOfDay = 18,
+                hourOfDay = DEFAULT_SIM_HOUR,
             )
-        updateDp(6, weightGrams.toString(), "PUSH")
-        updateDp(129, lbsHundredths.toString(), "PUSH")
-        updateDp(8, durationSec.toString(), "PUSH")
-        updateDp(7, (state.dpInt(7) + 1).toString(), "PUSH")
-        updateDp(123, (state.dpInt(123) + 1).toString(), "PUSH")
+        updateDp(AdeliyoDp.CAT_WEIGHT, weightGrams.toString(), "PUSH")
+        updateDp(AdeliyoDp.WEIGHT_LBS, lbsHundredths.toString(), "PUSH")
+        updateDp(AdeliyoDp.VISIT_DURATION, durationSec.toString(), "PUSH")
+        updateDp(
+            AdeliyoDp.VISITS_TODAY,
+            (state.dpInt(AdeliyoDp.VISITS_TODAY) + 1).toString(),
+            "PUSH",
+        )
+        updateDp(
+            AdeliyoDp.USAGE_TIMES,
+            (state.dpInt(AdeliyoDp.USAGE_TIMES) + 1).toString(),
+            "PUSH",
+        )
         val catLabel = state.cats.firstOrNull { it.id == catId }?.name ?: "Needs check"
         state =
             state.copy(
@@ -645,8 +696,8 @@ class VierroMockController(
     ) {
         val cleanName = name.trim()
         if (cleanName.isEmpty()) return
-        val low = minOf(minWeightGrams, maxWeightGrams).coerceAtLeast(500)
-        val high = maxOf(minWeightGrams, maxWeightGrams).coerceAtLeast(low + 100)
+        val low = minOf(minWeightGrams, maxWeightGrams).coerceAtLeast(MIN_CAT_WEIGHT_G)
+        val high = maxOf(minWeightGrams, maxWeightGrams).coerceAtLeast(low + MIN_BAND_SPREAD_G)
         nextCatSeq += 1
         val newCat =
             CatProfile(
@@ -743,13 +794,13 @@ class VierroMockController(
             state.copy(
                 dps = updatedDps,
                 modifiedDpIds = modified,
-                dpActivityLog = (listOf(event) + state.dpActivityLog).take(25),
+                dpActivityLog = (listOf(event) + state.dpActivityLog).take(MAX_ACTIVITY_LOG),
             )
     }
 }
 
 fun formatWeightKg(grams: Int): String =
-    String.format(Locale.US, "%.2f", grams / 1000.0)
+    String.format(Locale.US, "%.2f", grams / GRAMS_PER_KG)
 
 fun formatHundredthsLbs(hundredths: Int): String =
-    String.format(Locale.US, "%.2f", hundredths / 100.0)
+    String.format(Locale.US, "%.2f", hundredths / HUNDREDTHS_PER_LB)
