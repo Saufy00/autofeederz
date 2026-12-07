@@ -201,8 +201,7 @@ private fun seedCats(): List<CatProfile> =
         ),
     )
 
-private fun seedVisits(): List<LitterVisit> =
-    todayVisits + pastWeekVisits
+private fun seedVisits(): List<LitterVisit> = todayVisits + pastWeekVisits
 
 private val todayVisits: List<LitterVisit> =
     listOf(
@@ -394,8 +393,9 @@ private fun seedAlerts(): List<HealthAlert> =
             id = "alert_1",
             catName = "Oyen",
             title = "More visits than usual today",
-            detail = "3 visits in 12h vs 1.8 daily average. Informational trend only, " +
-                "not a veterinary diagnosis.",
+            detail =
+                "3 visits in 12h vs 1.8 daily average. Informational trend only, " +
+                    "not a veterinary diagnosis.",
         ),
     )
 
@@ -581,8 +581,9 @@ class VierroMockController(
                 state =
                     state.copy(
                         pendingConfirmation = null,
-                        statusBanner = "DP ${pending.dpId} (${pending.code}) " +
-                            "set to ${pending.newValue}.",
+                        statusBanner =
+                            "DP ${pending.dpId} (${pending.code}) " +
+                                "set to ${pending.newValue}.",
                     )
             }
         }
@@ -799,8 +800,10 @@ class VierroMockController(
     }
 }
 
-fun formatWeightKg(grams: Int): String =
-    String.format(Locale.US, "%.2f", grams / GRAMS_PER_KG)
+fun formatWeightKg(grams: Int): String {
+    return String.format(Locale.US, "%.2f", grams / GRAMS_PER_KG)
+}
 
-fun formatHundredthsLbs(hundredths: Int): String =
-    String.format(Locale.US, "%.2f", hundredths / HUNDREDTHS_PER_LB)
+fun formatHundredthsLbs(hundredths: Int): String {
+    return String.format(Locale.US, "%.2f", hundredths / HUNDREDTHS_PER_LB)
+}

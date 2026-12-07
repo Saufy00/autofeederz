@@ -132,8 +132,7 @@ val VierroTypography =
             ),
     )
 
-fun tabularTextStyle(base: TextStyle): TextStyle =
-    base.copy(fontFeatureSettings = "tnum")
+fun tabularTextStyle(base: TextStyle): TextStyle = base.copy(fontFeatureSettings = "tnum")
 
 fun monoTabularTextStyle(base: TextStyle): TextStyle =
     base.copy(

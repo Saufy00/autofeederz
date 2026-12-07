@@ -290,8 +290,9 @@ private fun ActivityLogCard(
                         )
                     }
                     Text(
-                        text = "[${ev.transport}] ${ev.direction} DP ${ev.dpId} " +
-                            "(${ev.code}) = ${ev.value}",
+                        text =
+                            "[${ev.transport}] ${ev.direction} DP ${ev.dpId} " +
+                                "(${ev.code}) = ${ev.value}",
                         style = monoTabularTextStyle(MaterialTheme.typography.labelMedium),
                     )
                 }

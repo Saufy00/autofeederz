@@ -61,7 +61,7 @@ jobs:
 
       - name: Run ktlint, detekt, Android lint, and unit tests
         if: steps.lockfile.outputs.present == 'true'
-        run: ./gradlew ktlintCheck detekt lint testDebugUnitTest
+        run: ./gradlew ktlintCheck detekt lint testDebugUnitTest --continue
 
       - name: Build Debug and StagingRelease APKs
         if: steps.lockfile.outputs.present == 'true'

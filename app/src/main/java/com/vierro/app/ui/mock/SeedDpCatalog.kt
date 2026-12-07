@@ -1,7 +1,6 @@
 package com.vierro.app.ui.mock
 
-internal fun seedAdeliyoDpCatalog(): List<DpEntry> =
-    telemetryDps + controlDps + advancedDps
+internal fun seedAdeliyoDpCatalog(): List<DpEntry> = telemetryDps + controlDps + advancedDps
 
 private val telemetryDps: List<DpEntry> =
     listOf(

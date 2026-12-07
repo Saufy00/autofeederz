@@ -249,8 +249,9 @@ private fun KeystoreSecurityCard() {
                 )
                 Spacer(modifier = Modifier.height(2.dp))
                 Text(
-                    text = "Your keys and cat visit history stay encrypted on your phone, " +
-                        "never uploaded to any third-party server.",
+                    text =
+                        "Your keys and cat visit history stay encrypted on your phone, " +
+                            "never uploaded to any third-party server.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

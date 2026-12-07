@@ -168,8 +168,9 @@ private fun buildInsights(input: InsightInput): List<AnalysisInsight> {
         list.add(
             AnalysisInsight(
                 title = "Busier day than usual",
-                detail = "${input.scopeLabel} has $todayCount visits today vs. " +
-                    "$avgText daily average.",
+                detail =
+                    "${input.scopeLabel} has $todayCount visits today vs. " +
+                        "$avgText daily average.",
                 isNotice = true,
             ),
         )
