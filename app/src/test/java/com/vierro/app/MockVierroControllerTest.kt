@@ -5,6 +5,7 @@ import com.vierro.app.ui.mock.ExportFormat
 import com.vierro.app.ui.mock.PendingConfirmation
 import com.vierro.app.ui.mock.TransportMode
 import com.vierro.app.ui.mock.VierroMockController
+import com.vierro.app.ui.mock.computeCatAnalytics
 import com.vierro.app.ui.mock.decodeBase64ToHex
 import com.vierro.app.ui.mock.decodeFaultBitmask
 import org.junit.Assert.assertEquals
@@ -136,5 +137,41 @@ class MockVierroControllerTest {
         assertTrue(csv.startsWith("id,cat,status,weight_g"))
         val json = controller.buildExportPreview(ExportFormat.JSON)
         assertTrue(json.startsWith("[") && json.endsWith("]"))
+    }
+
+    @Test
+    fun analyticsComputesSevenDayCountsTimeBucketsAndCatWeightTrend() {
+        val controller = VierroMockController()
+        val allSummary =
+            computeCatAnalytics(
+                visits = controller.state.visits,
+                cats = controller.state.cats,
+                selectedCatId = null,
+            )
+        assertEquals(7, allSummary.dailyCounts.size)
+        assertEquals(16, allSummary.totalVisits7d)
+        assertEquals(16, allSummary.timeBuckets.sumOf { it.count })
+        assertTrue(allSummary.weightTrend.isEmpty())
+
+        val oyenSummary =
+            computeCatAnalytics(
+                visits = controller.state.visits,
+                cats = controller.state.cats,
+                selectedCatId = "cat_oyen",
+            )
+        assertEquals("Oyen", oyenSummary.scopeLabel)
+        assertEquals(6, oyenSummary.totalVisits7d)
+        assertTrue(oyenSummary.weightTrend.size >= 2)
+        assertEquals(65, oyenSummary.weightDeltaGrams)
+
+        val ambiguousId = controller.state.visits.first().id
+        controller.reassignVisit(ambiguousId, "cat_oyen")
+        val updatedOyen =
+            computeCatAnalytics(
+                visits = controller.state.visits,
+                cats = controller.state.cats,
+                selectedCatId = "cat_oyen",
+            )
+        assertEquals(7, updatedOyen.totalVisits7d)
     }
 }

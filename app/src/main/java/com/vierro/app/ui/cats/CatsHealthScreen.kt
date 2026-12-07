@@ -47,6 +47,7 @@ import com.vierro.app.ui.mock.ExportFormat
 import com.vierro.app.ui.mock.HealthAlert
 import com.vierro.app.ui.mock.LitterVisit
 import com.vierro.app.ui.mock.VierroMockController
+import com.vierro.app.ui.mock.computeCatAnalytics
 import com.vierro.app.ui.mock.formatWeightKg
 import com.vierro.app.ui.theme.LocalVierroStatusColors
 import com.vierro.app.ui.theme.monoTabularTextStyle
@@ -89,6 +90,7 @@ fun CatsHealthScreen(
             state.visits.filter { it.catId == selectedCatId }
         }
     val catNames = state.cats.associate { it.id to it.name }
+    val analytics = computeCatAnalytics(state.visits, state.cats, selectedCatId)
 
     LazyColumn(
         modifier = modifier.fillMaxSize(),
@@ -102,6 +104,9 @@ fun CatsHealthScreen(
                 onSelectCat = { selectedCatId = it },
                 onAddCatClick = { showAddCatDialog = true },
             )
+        }
+        item {
+            CatAnalysisSection(summary = analytics)
         }
         items(state.alerts, key = { it.id }) { alert ->
             InformationalAlertBanner(alert = alert)
