@@ -16,11 +16,11 @@ import org.junit.Test
 
 class MockVierroControllerTest {
     @Test
-    fun catalogContainsAll30UniqueHardwareDps() {
+    fun catalogContainsAll35UniqueHardwareDps() {
         val controller = VierroMockController()
         val ids = controller.state.dps.map { it.id }
-        assertEquals(30, ids.size)
-        assertEquals(30, ids.toSet().size)
+        assertEquals(35, ids.size)
+        assertEquals(35, ids.toSet().size)
     }
 
     @Test

@@ -1,9 +1,9 @@
 package com.vierro.app.ui.mock
 
 internal fun seedAdeliyoDpCatalog(): List<DpEntry> =
-    seedTelemetryDps() + seedControlDps() + seedAdvancedDps()
+    telemetryDps + controlDps + advancedDps
 
-private fun seedTelemetryDps(): List<DpEntry> =
+private val telemetryDps: List<DpEntry> =
     listOf(
         DpEntry(
             id = AdeliyoDp.CAT_WEIGHT,
@@ -97,7 +97,7 @@ private fun seedTelemetryDps(): List<DpEntry> =
         ),
     )
 
-private fun seedControlDps(): List<DpEntry> =
+private val controlDps: List<DpEntry> =
     listOf(
         DpEntry(
             id = AdeliyoDp.CLEAN,
@@ -192,7 +192,7 @@ private fun seedControlDps(): List<DpEntry> =
         ),
     )
 
-private fun seedAdvancedDps(): List<DpEntry> =
+private val advancedDps: List<DpEntry> =
     listOf(
         DpEntry(
             id = AdeliyoDp.CLEAN_TIME,

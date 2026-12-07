@@ -202,9 +202,9 @@ private fun seedCats(): List<CatProfile> =
     )
 
 private fun seedVisits(): List<LitterVisit> =
-    seedTodayVisits() + seedPastWeekVisits()
+    todayVisits + pastWeekVisits
 
-private fun seedTodayVisits(): List<LitterVisit> =
+private val todayVisits: List<LitterVisit> =
     listOf(
         LitterVisit(
             id = "visit_101",
@@ -274,7 +274,7 @@ private fun seedTodayVisits(): List<LitterVisit> =
         ),
     )
 
-private fun seedPastWeekVisits(): List<LitterVisit> =
+private val pastWeekVisits: List<LitterVisit> =
     listOf(
         LitterVisit(
             id = "visit_107",
@@ -609,7 +609,7 @@ class VierroMockController(
                 dps = restored,
                 modifiedDpIds = emptySet(),
                 dpActivityLog = (listOf(event) + state.dpActivityLog).take(MAX_ACTIVITY_LOG),
-                statusBanner = "All 30 DPs reset to baseline snapshot.",
+                statusBanner = "All 35 DPs reset to baseline snapshot.",
             )
     }
 

@@ -38,6 +38,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.vierro.app.ui.components.FeatureHelp
 import com.vierro.app.ui.components.SectionHeaderWithInfo
@@ -69,7 +70,7 @@ private val DpLabHelp =
     FeatureHelp(
         title = "DP Lab Workbench",
         whatItDoes =
-            "Inspects all 30 raw Tuya v3.3 Data Points, live frame activity, Base64 hex " +
+            "Inspects all 35 raw Tuya v3.3 Data Points, live frame activity, Base64 hex " +
                 "payloads, and DP 22 fault bitmasks.",
         howToUse =
             "Filter by evidence or Modified status, inspect live PUSH/WRITE traffic, or " +
@@ -312,7 +313,7 @@ private fun DpLabFilterBar(
             value = query,
             onValueChange = onQueryChange,
             leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
-            placeholder = { Text("Search 30 DPs by ID, code, or note") },
+            placeholder = { Text("Search 35 DPs by ID, code, or note") },
             singleLine = true,
             modifier = Modifier.fillMaxWidth(),
         )
@@ -432,8 +433,8 @@ private fun DpBadgesRow(
 @Composable
 private fun SmallPill(
     text: String,
-    bgColor: androidx.compose.ui.graphics.Color,
-    fgColor: androidx.compose.ui.graphics.Color,
+    bgColor: Color,
+    fgColor: Color,
 ) {
     Surface(
         shape = RoundedCornerShape(999.dp),
@@ -582,7 +583,7 @@ private fun SnapshotJsonDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("30-DP Snapshot JSON") },
+        title = { Text("35-DP Snapshot JSON") },
         text = {
             Text(
                 text = json,
